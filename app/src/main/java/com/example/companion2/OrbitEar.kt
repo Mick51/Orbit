@@ -107,6 +107,6 @@ class OrbitEar(context: Context) : AutoCloseable {
         const val EMBEDDINGS = 16       // embeddings the Orbit model looks at (1.28 s)
         const val EMBEDDING_SIZE = 96
         // The names this model knows. Other wake words still use the speech recognizer.
-        val NAMES = setOf("orbit", "orby", "orbie", "orbee", "or-bee", "or bee")
+        val NAMES = setOf("orbit", "orby", "orbie", "orbee", "or-bee", "or bee", "orbite", "orbites", "orbi")
     }
 }

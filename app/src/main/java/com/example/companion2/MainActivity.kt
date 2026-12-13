@@ -212,10 +212,10 @@ class MainActivity : ComponentActivity() {
         if (settings.peopleOn) people.prepare()
         people.onMet = { name, _ ->
             runOnUiThread {
-                settings.addMoment("Met $name")
+                settings.addMoment("Rencontre avec $name")
                 gemini.showExpression("happy")
-                if (!gemini.tell("(You've now learned $name's face, so you'll know them next time. Say so in a few happy words.)")) {
-                    gemini.status = "Nice to meet you, $name!"
+                if (!gemini.tell("(Tu as maintenant appris à reconnaître le visage de $name, tu la connais donc la prochaine fois. Dis-le en quelques mots joyeux.)")) {
+                    gemini.status = "Ravi de te rencontrer, $name !"
                 }
             }
         }
@@ -469,11 +469,11 @@ class MainActivity : ComponentActivity() {
                                 wasDozing -> {}  // the first tap just wakes it from dozing
                                 asleep -> {}
                                 // Music on: a tap stops it at once (the quickest "quiet!")
-                                !gemini.active && player.playing -> quietNow("Music paused  ·  tap again to talk")
+                                !gemini.active && player.playing -> quietNow("Musique en pause · touche à nouveau pour parler")
                                 !gemini.hasKey() -> { showSettings = true }  // needs a key first
                                 gemini.active -> gemini.stop()
                                 !online -> {  // nothing to talk to: say so plainly
-                                    gemini.status = "Offline · no internet"
+                                    gemini.status = "Hors ligne · pas d'internet"
                                     sounds.play(Sound.END, 0.4f)
                                 }
                                 else -> {
@@ -602,7 +602,7 @@ class MainActivity : ComponentActivity() {
         if (gemini.hasKey()) {
             gemini.start(greet = FIRST_MEETING)
         } else {
-            gemini.status = "Add a key any time: press and hold → Conversation"
+            gemini.status = "Ajoute une clé à tout moment : maintien appui → Conversation"
         }
     }
 
@@ -1002,7 +1002,7 @@ class MainActivity : ComponentActivity() {
         if (System.currentTimeMillis() < sounds.hushedUntil || Random.nextInt(30) != 0) return
         gemini.showExpression("daydream", 5000)
         sounds.play(Sound.THINK, 0.4f)
-        val thought = "…thinking about ${settings.hobby}"
+        val thought = "…pense à ${settings.hobby}"
         gemini.status = thought
         lifecycleScope.launch {
             delay(6000)
@@ -1075,23 +1075,22 @@ class MainActivity : ComponentActivity() {
 
     // Background for the conversation: who it knows and who's here, and today's calendar
     private fun aboutPeopleAndDay(): String = buildString {
-        // Messages waiting (names only; the messages come with get_messages)
+        // Messages en attente (noms seulement ; les messages viennent avec get_messages)
         val waiting = settings.messageList().groupBy { it.to }
         if (waiting.isNotEmpty()) {
             append(
-                "Messages are waiting for: " + waiting.entries.joinToString { "${it.key} (${it.value.size})" } +
-                    ". If one of them is talking to you (they say who they are, ask for messages, or it's " +
-                    "them in front of you), call get_messages with their name and pass them on. "
+                "Des messages attendent pour : " + waiting.entries.joinToString { "${it.key} (${it.value.size})" } +
+                    ". Si l'une d'elles te parle (elle dit qui elle est, demande des messages, ou c'est elle qui est devant toi), appelle get_messages avec son nom et transmet-les. "
             )
         }
-        // Messages they left that have been delivered: tell them once
+        // Messages qu'ils ont laissés et qui ont été délivrés : le dire une fois
         val sender = people.current ?: settings.userName
         if (sender.isNotBlank()) {
             val done = settings.takeReceipts(sender)
             if (done.isNotEmpty()) {
                 append(
-                    "Early on, tell them briefly that " + done.joinToString("; ") {
-                        "${it.to} got their message (\"${it.text}\") at ${hourMinute(it.at)}"
+                    "Au début, dis-lui brièvement que " + done.joinToString("; ") {
+                        "${it.to} a reçu son message (« ${it.text} ») à ${hourMinute(it.at)}"
                     } + ". "
                 )
             }
@@ -1100,19 +1099,18 @@ class MainActivity : ComponentActivity() {
         if (settings.peopleOn) {
             val names = people.names()
             if (names.isNotEmpty()) {
-                append("People you know by face: ${names.joinToString()}. ")
+                append("Personnes que tu connais par leur visage : ${names.joinToString()}. ")
                 val here = people.current
-                append(if (here != null) "The person in front of you now is $here. " else "")
+                append(if (here != null) "La personne devant toi en ce moment est $here. " else "")
                 append(
-                    "When you save a memory about a particular person, start the note with their " +
-                        "name, and use what you remember about whoever is in front of you."
+                    "Lorsque tu enregistres un souvenir concernant une personne particulière, commence la note par son nom, et utilise ce dont tu te souviens à propos de la personne qui se trouve devant toi."
                 )
             }
         }
         val events = calendar.describeToday()
         if (events.isNotEmpty()) {
             if (isNotEmpty()) append("\n\n")
-            append("Their calendar today:")
+            append("Son calendrier aujourd'hui :")
             events.forEach { append("\n- $it") }
         }
     }
@@ -1145,7 +1143,7 @@ class MainActivity : ComponentActivity() {
                 gemini.showExpression("happy")
                 if (player.playing && settings.musicGestures) {
                     player.controlSoon("like")
-                    gemini.status = "♥  Noted: you like this one"
+                    gemini.status = "♥  Noté : tu aimes celui-ci"
                 }
             }
             "Thumb_Down" -> gemini.showExpression("sad")
@@ -1555,7 +1553,7 @@ class MainActivity : ComponentActivity() {
             tracker.touched()
             player.controlSoon(if (direction < 0) "next" else "previous")
             gemini.showExpression(if (direction < 0) "look_away" else "curious", 900)
-            gemini.status = if (direction < 0) "♪  Next song" else "♪  Previous song"
+            gemini.status = if (direction < 0) "♪  Morceau suivant" else "♪  Morceau précédent"
         } else {
             pet()
         }
@@ -1572,7 +1570,7 @@ class MainActivity : ComponentActivity() {
             // Mid-conversation: very occasionally, a word about it
             gemini.active && now - lastSongReaction > 30 * 60_000 && Random.nextInt(3) == 0 -> {
                 lastSongReaction = now
-                gemini.tell("(Now playing: \"$title\" by $artist. If you know it, react in a few words. If not, say nothing.)")
+                gemini.tell("(En cours de lecture : « $title » par $artist. Si tu connais, réagis en quelques mots. Sinon, ne dis rien.)")
             }
             // Otherwise: a happy look when one of their favourites comes on (no words, no Gemini)
             !gemini.active && now - lastSongReaction > 60 * 60_000 && player.isFavourite(artist) -> {
@@ -1591,7 +1589,7 @@ class MainActivity : ComponentActivity() {
             "music" -> player.control(args.optString("action"))
             "now_playing" -> player.describe()
             "music_sleep_timer" -> player.sleepTimer(args.optDouble("minutes", 0.0))
-            else -> "Unknown"
+            else -> "Inconnu"
         }
         // Music started: close the conversation once Orbit's had its word, so the music comes
         // back up to full (it's kept low while you talk, and the music itself would keep the
@@ -1601,7 +1599,7 @@ class MainActivity : ComponentActivity() {
         val failed = listOf("Couldn't", "None", "Orbit is locked", "Unknown", "No ").any { result.startsWith(it) }
         if (starting && !failed) {
             runOnUiThread { endAfterReply() }
-            return "$result. The conversation closes after your reply so they can listen."
+            return "$result. La conversation se ferme après ta réponse pour qu'elle puisse écouter."
         }
         return result
     }
@@ -1623,14 +1621,11 @@ class MainActivity : ComponentActivity() {
         val memory = player.memorySummary()
         val apps = player.installedApps()
         val connected = when {
-            apps.isEmpty() -> "No music app is installed, so for anything use play_radio or play_sounds."
-            !player.hasAccess() -> "Their music apps (${apps.joinToString()}) aren't connected yet; play_music " +
-                "can still open them. They can connect them in settings (Music)."
-            else -> "Music apps connected: ${apps.joinToString()}."
+            apps.isEmpty() -> "Aucune application musicale n'est installée, donc pour quoi que ce soit, utilise play_radio ou play_sounds."
+            !player.hasAccess() -> "Ses applications musicales (${apps.joinToString()}) ne sont pas encore connectées ; play_music peut quand même les ouvrir. Elle peut les connecter dans les paramètres (Musique)."
+            else -> "Applications musicales connectées : ${apps.joinToString()}."
         }
-        return "\n\nMusic: $now. $connected You can play and control music with your music tools; when " +
-            "they say stop or quiet, pause it at once. When you start or change music, say a couple of " +
-            "words at most (\"Here you go\") or nothing; don't wish them well or add their name." + (if (memory.isNotEmpty()) " $memory" else "")
+        return "\n\nMusique : $now. $connected Tu peux jouer et contrôler la musique avec tes outils musicaux ; lorsqu'elle dit d'arrêter ou de baisser, mets-la en pause immédiatement. Lorsque tu lances ou changes de musique, dis tout au plus quelques mots (« Et voilà ») ou rien du tout ; ne lui souhaite pas une bonne journée et n'ajoute pas son nom." + (if (memory.isNotEmpty()) " $memory" else "")
     }
 
     // A hand over the camera (it suddenly goes dark): the quick "quiet!"
@@ -1655,7 +1650,7 @@ class MainActivity : ComponentActivity() {
         if (darkFrames == 2 && now - lastCovered > 3000) {
             lastCovered = now
             runOnUiThread {
-                if (player.playing || gemini.active) quietNow(if (player.playing) "Shh… music paused" else "Shh…")
+                if (player.playing || gemini.active) quietNow(if (player.playing) "Chut… musique en pause" else "Chut…")
             }
         }
     }

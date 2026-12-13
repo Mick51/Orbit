@@ -11,6 +11,8 @@ class WakeWordTest {
         assertTrue(onlyOrbitNames("orbit, orby"))
         assertTrue(onlyOrbitNames(" Orbit "))
         assertTrue(onlyOrbitNames("orbit,or-bee,orbie"))
+        assertTrue(onlyOrbitNames("orbit, orby, orbite, orbites, orbi"))
+        assertTrue(onlyOrbitNames("orbite"))
     }
 
     @Test
@@ -29,5 +31,13 @@ class WakeWordTest {
         assertTrue("or bee" in phrases)
         assertEquals(phrases.size, phrases.distinct().size)
         assertEquals(listOf("hey computer"), wakePhrases("Hey Computer"))
+    }
+
+    @Test
+    fun theSpeechRecognizerListensForFrenchSoundAlikes() {
+        val phrases = wakePhrases("orbit, orbite")
+        assertTrue("orbite" in phrases)
+        assertTrue("orbites" in phrases)
+        assertTrue("orbit" in phrases)
     }
 }

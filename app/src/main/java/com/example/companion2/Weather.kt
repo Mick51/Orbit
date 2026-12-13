@@ -11,53 +11,53 @@ import okhttp3.Request
 import org.json.JSONArray
 import org.json.JSONObject
 
-// Weather: in the eyes for a few seconds (a tint plus a little rain, snow, sun or starlight
-// inside the rings), and in words when you ask ("what's the weather?", "will it rain
-// tomorrow?"). Uses Open-Meteo (free, no key, no account). Only your town's name is sent, and
-// only its rough position after that, never your phone's location.
+// Météo : dans les yeux pendant quelques secondes (une teinte plus un peu de pluie, de neige, de soleil ou d'étoiles
+// à l'intérieur des anneaux), et en mots lorsque tu demandes (« quel temps fait-il ? », « pleuvra-t-il
+// demain ? »). Utilise Open-Meteo (gratuit, sans clé, sans compte). Seul le nom de ta ville est envoyé, et
+// seulement sa position approximative ensuite, jamais la localisation de ton téléphone.
 class Weather(private val settings: Settings) {
-    @Volatile var kind = ""        // clear, cloudy, fog, rain, snow, storm ("" = not known yet)
+    @Volatile var kind = ""        // clair, nuageux, brouillard, pluie, neige, orage ("" = inconnu pour l'instant)
         private set
     @Volatile var isDay = true
         private set
     @Volatile var celsius = 0f
         private set
-    @Volatile var shownAt = 0L     // when it last appeared in the eyes
+    @Volatile var shownAt = 0L     // quand elle est apparue pour la dernière fois dans les yeux
         private set
-    @Volatile var status = ""      // shown in settings
+    @Volatile var status = ""      // affiché dans les paramètres
         private set
     @Volatile private var busy = false
 
-    // The big "zoomed in" weather view (an icon in one eye, the temperature in the other),
-    // shown while Orbit talks about it. viewAt = when it was asked for (0 = not showing).
+    // La grande vue météo « zoomée » (une icône dans un œil, la température dans l'autre),
+    // affichée pendant qu'Orbit en parle. viewAt = quand elle a été demandée (0 = affichage désactivé).
     @Volatile var viewAt = 0L
         private set
     @Volatile var viewKind = ""
         private set
     @Volatile var viewDay = true
         private set
-    @Volatile var viewNow = 0.0      // °C (big number; NaN for another day or the week: no "now")
+    @Volatile var viewNow = 0.0      // °C (grand nombre ; NaN pour un autre jour ou la semaine : pas de "maintenant")
         private set
-    @Volatile var viewLabel = ""     // shown above the numbers for another day ("SATURDAY", "THIS WEEK")
+    @Volatile var viewLabel = ""     // affiché au-dessus des chiffres pour un autre jour (« SAMEDI », « CETTE SEMAINE »)
         private set
     @Volatile var viewHigh = 0.0     // °C
         private set
     @Volatile var viewLow = 0.0      // °C
         private set
-    private var lastAsked = ""        // what was asked last, and when, so it isn't said twice
+    private var lastAsked = ""        // ce qui a été demandé en dernier, et quand, pour ne pas le dire deux fois
     private var lastAskedAt = 0L
 
-    // The view is done (Orbit finished talking about it)
+    // La vue est terminée (Orbit a fini d'en parler)
     fun endView() {
         viewAt = 0L
     }
     private val client = OkHttpClient()
 
-    // Fetches the current weather (on a background thread), then shows it in the eyes
+    // Récupère la météo actuelle (sur un thread d'arrière-plan), puis l'affiche dans les yeux
     fun show() {
         if (busy) return
         busy = true
-        status = "Checking the weather…"
+        status = "Vérification de la météo…"
         thread(name = "weather") {
             try {
                 val now = forecast().getJSONObject("current")
@@ -66,51 +66,51 @@ class Weather(private val settings: Settings) {
                 shownAt = System.currentTimeMillis()
                 status = "${describe(kind, isDay)}, ${temp(celsius.toDouble())}"
             } catch (e: Exception) {
-                Log.w("Orbit", "Weather failed", e)
-                status = "Couldn't get the weather: ${e.message ?: e.javaClass.simpleName}"
+                Log.w("Orbit", "Météo échouée", e)
+                status = "Impossible d'obtenir la météo : ${e.message ?: e.javaClass.simpleName}"
             } finally {
                 busy = false
             }
         }
     }
 
-    // How strongly to show it right now: fades in, holds for 10 seconds, fades out (0..1)
+    // Intensité de l'affichage en ce moment : fondu entrant, maintient pendant 10 secondes, fondu sortant (0..1)
     fun strength(now: Long): Float {
         val t = (now - shownAt) / 1000f
         if (shownAt == 0L || t > 11f) return 0f
         return minOf(t / 0.8f, (11f - t) / 1.2f, 1f).coerceAtLeast(0f)
     }
 
-    // ---- For the conversation ----
+    // ---- Pour la conversation ----
 
-    // "Where are you?": finds the town, saves it, and says what was found (for Gemini to
-    // confirm). Waits on the internet, so call from a background thread.
+    // « Où es-tu ? » : trouve la ville, l'enregistre et énonce ce qui a été trouvé (pour que Gemini
+    // confirme). Attend sur internet, donc appeler depuis un thread d'arrière-plan.
     fun setTown(town: String): String {
-        val place = findPlace(town) ?: return "Couldn't find \"$town\". Ask them for the town and country or state."
+        val place = findPlace(town) ?: return "Impossible de trouver « $town ». Demande-lui le nom de la ville ainsi que le pays ou l'état."
         settings.weatherTown = town.trim()
         settings.weatherSpot = "${town.trim()}|${place.second}|${place.third}"
-        return "Saved their location: ${place.first}. Use it for the weather from now on."
+        return "Emplacement enregistré : ${place.first}. Utilise-le pour la météo à partir de maintenant."
     }
 
-    // The weather for Gemini to talk about, and the big weather view in the eyes. `wanted`: "now",
-    // "today", "tomorrow", a day of the week ("saturday"), a date ("2026-11-01") or "week".
-    // Whatever it says is exactly what the eyes show. Waits on the internet: call from a
-    // background thread.
+    // La météo dont Gemini doit parler, et la grande vue météo dans les yeux. `wanted` : "now",
+    // "today", "tomorrow", un jour de la semaine (« samedi »), une date (« 2026-11-01 ») ou "week".
+    // Ce qu'il dit correspond exactement à ce que les yeux affichent. Attend sur internet : appeler depuis un
+    // thread d'arrière-plan.
     fun report(wanted: String): String {
         if (settings.weatherTown.isBlank()) {
-            return "You don't know where they are yet. Ask which town or city they're in, then call set_location."
+            return "Tu ne sais pas encore où elle se trouve. Demande-lui dans quelle ville elle est, puis appelle set_location."
         }
-        // Asked the same thing again within half a minute (or called twice): don't say it twice
+        // Demandé la même chose à nouveau en moins d'une demi-minute (ou appelé deux fois) : ne pas le dire deux fois
         val now = System.currentTimeMillis()
         val asked = wanted.trim().lowercase().let { if (it == "today" || it.isEmpty()) "now" else it }
         if (asked == lastAsked && now - lastAskedAt < 30_000) {
-            return "You've just told them this. Don't repeat it; say nothing more about the weather."
+            return "Tu viens juste de le lui dire. Ne le répète pas ; ne dis plus rien sur la météo."
         }
         val data = try {
             forecast()
         } catch (e: Exception) {
-            Log.w("Orbit", "Weather report failed", e)
-            return "Couldn't get the weather just now (${e.message}). Say so briefly, once."
+            Log.w("Orbit", "Rapport météo échoué", e)
+            return "Impossible d'obtenir la météo pour l'instant (${e.message}). Dis-le brièvement, une seule fois."
         }
         lastAsked = asked
         lastAskedAt = now
@@ -124,14 +124,14 @@ class Weather(private val settings: Settings) {
         val days = daily.getJSONArray("time")
         val codes = daily.getJSONArray("weather_code")
         val rain = daily.getJSONArray("precipitation_probability_max")
-        // "Today" as the forecast sees it (the town's own date, not the phone's)
+        // « Aujourd'hui » selon la prévision (la date de la ville, pas celle du téléphone)
         val today = LocalDate.parse(days.getString(0))
         fun dayName(date: LocalDate) = when (date) {
-            today -> "today"
-            today.plusDays(1) -> "tomorrow"
-            else -> date.dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, Locale.US)
+            today -> "aujourd'hui"
+            today.plusDays(1) -> "demain"
+            else -> date.dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, Locale.FRENCH)
         }
-        // The hottest and coldest hours among `hours`, with roughly when
+        // Les heures la plus chaude et la plus froide parmi `hours`, avec approximativement quand
         fun highLow(hours: List<Int>): Pair<Int, Int>? {
             if (hours.isEmpty()) return null
             return (hours.maxByOrNull { temps.optDouble(it) } ?: hours[0]) to (hours.minByOrNull { temps.optDouble(it) } ?: hours[0])
@@ -141,11 +141,11 @@ class Weather(private val settings: Settings) {
             val hour = stamp.substringAfter('T').substringBefore(':').toInt()
             val date = LocalDate.parse(stamp.substringBefore('T'))
             val day = if (onDay == null && date != today) " ${dayName(date)}" else ""
-            return "around ${hourLabel(hour)}$day"
+            return "vers ${hourLabel(hour)}$day"
         }
-        val text = StringBuilder("Weather in ${settings.weatherTown}, temperatures in $unit. ")
+        val text = StringBuilder("Météo à ${settings.weatherTown}, températures en $unit. ")
 
-        // Which day was asked about (null = now and the next 24 hours, or the week)
+        // Quel jour a été demandé (null = maintenant et les 24 heures suivantes, ou la semaine)
         val day: LocalDate? = when (asked) {
             "now", "week" -> null
             "tomorrow" -> today.plusDays(1)
@@ -154,48 +154,48 @@ class Weather(private val settings: Settings) {
                 ?: java.time.DayOfWeek.values().firstOrNull { it.name.lowercase() == asked }?.let { weekday ->
                     (0L..6L).map { today.plusDays(it) }.first { it.dayOfWeek == weekday }
                 }
-        }?.takeIf { it != today }  // "friday" on a Friday = today
+        }?.takeIf { it != today }  // « vendredi » un vendredi = aujourd'hui
         val index = if (day == null) 0 else (0 until days.length()).firstOrNull { days.getString(it) == day.toString() }
         if (index == null) {
-            return "The forecast only goes 7 days ahead, so you can't tell them about that day. Say so briefly."
+            return "Les prévisions ne vont que jusqu'à 7 jours à l'avance, tu ne peux donc pas lui parler de ce jour-là. Dis-le brièvement."
         }
 
         when {
             asked == "week" -> {
-                text.append("Now: ${temp(current.optDouble("temperature_2m"))}, ${describe(kindOf(current.optInt("weather_code")), current.optInt("is_day", 1) == 1).lowercase()}. Coming days: ")
+                text.append("Maintenant : ${temp(current.optDouble("temperature_2m"))}, ${describe(kindOf(current.optInt("weather_code")), current.optInt("is_day", 1) == 1).lowercase()}. Prochains jours : ")
                 for (i in 0 until days.length()) {
                     text.append(
                         "${dayName(LocalDate.parse(days.getString(i)))} ${describe(kindOf(codes.optInt(i)), true).lowercase()} " +
-                            "high ${temp(daily.getJSONArray("temperature_2m_max").optDouble(i))} low ${temp(daily.getJSONArray("temperature_2m_min").optDouble(i))}, " +
-                            "rain chance ${rain.optInt(i)}%; "
+                            "max ${temp(daily.getJSONArray("temperature_2m_max").optDouble(i))} min ${temp(daily.getJSONArray("temperature_2m_min").optDouble(i))}, " +
+                            "risque de pluie ${rain.optInt(i)}% ; "
                     )
                 }
                 text.append(
-                    "Say it ONCE in two or three short sentences: the overall picture of the week and any day that stands out. " +
-                        "Don't list every day. The week's high and low are showing in your eyes."
+                    "Dis-le UNE SEULE FOIS en deux ou trois phrases courtes : la tendance générale de la semaine et les jours remarquables. " +
+                        "Ne liste pas chaque jour. Les températures maximales et minimales de la semaine s'affichent dans tes yeux."
                 )
-                // The eyes: the week's most common weather, its highest high and lowest low
+                // Les yeux : la météo la plus fréquente de la semaine, son maximum le plus élevé et son minimum le plus bas
                 val kinds = (0 until days.length()).map { kindOf(codes.optInt(it)) }
                 viewKind = kinds.groupingBy { it }.eachCount().maxByOrNull { it.value }?.key ?: "cloudy"
                 viewDay = true
-                viewLabel = "THIS WEEK"
+                viewLabel = "CETTE SEMAINE"
                 viewNow = Double.NaN
                 viewHigh = (0 until days.length()).maxOf { daily.getJSONArray("temperature_2m_max").optDouble(it) }
                 viewLow = (0 until days.length()).minOf { daily.getJSONArray("temperature_2m_min").optDouble(it) }
             }
             day == null -> {
-                // Now, and the next 24 hours
+                // Maintenant, et les 24 heures suivantes
                 val nowTime = current.optString("time")
                 val start = (0 until times.length()).firstOrNull { times.getString(it) >= nowTime } ?: 0
                 val (hi, lo) = highLow((start until minOf(start + 24, times.length())).toList()) ?: (start to start)
                 val nowKind = kindOf(current.optInt("weather_code"))
                 val isDayNow = current.optInt("is_day", 1) == 1
                 text.append(
-                    "Now: ${temp(current.optDouble("temperature_2m"))} and ${describe(nowKind, isDayNow).lowercase()}, " +
-                        "wind ${speed(current.optDouble("wind_speed_10m"))}. Next 24 hours: high ${temp(temps.optDouble(hi))} ${whenIs(hi, null)}, " +
-                        "low ${temp(temps.optDouble(lo))} ${whenIs(lo, null)}, rain chance ${rain.optInt(0)}%. " +
-                        "Say it ONCE, in one or two short sentences: how it is now, then the high and the low with roughly when. " +
-                        "Don't repeat anything, don't list hours. The temperatures are showing in your eyes as you speak."
+                    "Maintenant : ${temp(current.optDouble("temperature_2m"))} et ${describe(nowKind, isDayNow).lowercase()}, " +
+                        "vent ${speed(current.optDouble("wind_speed_10m"))}. Prochaines 24 heures : max ${temp(temps.optDouble(hi))} ${whenIs(hi, null)}, " +
+                        "min ${temp(temps.optDouble(lo))} ${whenIs(lo, null)}, risque de pluie ${rain.optInt(0)}%. " +
+                        "Dis-le UNE SEULE FOIS, en une ou deux phrases courtes : le temps actuel, puis les températures max et min avec à peu près quand. " +
+                        "Ne répète rien, ne liste pas les heures. Les températures s'affichent dans tes yeux pendant que tu parles."
                 )
                 viewKind = nowKind
                 viewDay = isDayNow
@@ -205,17 +205,17 @@ class Weather(private val settings: Settings) {
                 viewLow = temps.optDouble(lo)
             }
             else -> {
-                // One day ahead (tomorrow, a weekday, a date): that day only
+                // Un jour à l'avance (demain, un jour de la semaine, une date) : ce jour uniquement
                 val name = dayName(day)
                 val hours = (0 until times.length()).filter { times.getString(it).startsWith(day.toString()) }
-                val (hi, lo) = highLow(hours) ?: return "No hourly forecast for $name. Say so briefly."
+                val (hi, lo) = highLow(hours) ?: return "Pas de prévisions horaires pour $name. Dis-le brièvement."
                 val kind = kindOf(codes.optInt(index))
                 text.append(
-                    "${name.replaceFirstChar { it.uppercase() }} (${day}): ${describe(kind, true).lowercase()}, " +
-                        "high ${temp(temps.optDouble(hi))} ${whenIs(hi, day)}, low ${temp(temps.optDouble(lo))} ${whenIs(lo, day)}, " +
-                        "rain chance ${rain.optInt(index)}%. " +
-                        "Say it ONCE, in one or two short sentences: $name's weather, then the high and the low with roughly when. " +
-                        "Talk only about $name, not about today. Don't repeat anything. $name's weather is showing in your eyes."
+                    "${name.replaceFirstChar { it.uppercase() }} (${day}) : ${describe(kind, true).lowercase()}, " +
+                        "max ${temp(temps.optDouble(hi))} ${whenIs(hi, day)}, min ${temp(temps.optDouble(lo))} ${whenIs(lo, day)}, " +
+                        "risque de pluie ${rain.optInt(index)}%. " +
+                        "Dis-le UNE SEULE FOIS, en une ou deux phrases courtes : la météo de $name, puis le max et le min avec à peu près quand. " +
+                        "Parle uniquement de $name, pas d'aujourd'hui. Ne répète rien. La météo de $name s'affiche dans tes yeux."
                 )
                 viewKind = kind
                 viewDay = true
@@ -232,17 +232,17 @@ class Weather(private val settings: Settings) {
         return text.toString()
     }
 
-    // A temperature as a bare number with a degree sign, in the chosen units ("14°")
+    // Une température sous forme de nombre brut avec un signe de degré (« 14° »)
     fun deg(c: Double): String = if (settings.tempUnit == "F") "${(c * 9 / 5 + 32).roundToInt()}°" else "${c.roundToInt()}°"
 
-    // ---- Behind the scenes ----
+    // ---- En coulisses ----
 
     private fun setLook(code: Int, day: Boolean) {
         kind = kindOf(code)
         isDay = day
     }
 
-    // World Meteorological Organization weather codes → the looks the eyes can show
+    // Codes météo de l'Organisation Météorologique Mondiale → les apparences que les yeux peuvent afficher
     private fun kindOf(code: Int) = when (code) {
         0, 1 -> "clear"
         2, 3 -> "cloudy"
@@ -254,23 +254,23 @@ class Weather(private val settings: Settings) {
     }
 
     private fun describe(kind: String, day: Boolean) = when (kind) {
-        "clear" -> if (day) "Sunny" else "Clear"
-        "cloudy" -> "Cloudy"
-        "fog" -> "Foggy"
-        "rain" -> "Rain"
-        "snow" -> "Snow"
-        "storm" -> "Thunderstorms"
-        else -> "Unknown"
+        "clear" -> if (day) "Ensoleillé" else "Dégagé"
+        "cloudy" -> "Nuageux"
+        "fog" -> "Brouillard"
+        "rain" -> "Pluie"
+        "snow" -> "Neige"
+        "storm" -> "Orages"
+        else -> "Inconnu"
     }
 
-    // A temperature in the chosen units, e.g. "14°C" or "57°F"
+    // Une température dans les unités choisies, ex. « 14°C » ou « 57°F »
     fun temp(c: Double): String =
         if (settings.tempUnit == "F") "${(c * 9 / 5 + 32).roundToInt()}°F" else "${c.roundToInt()}°C"
 
     private fun speed(kmh: Double): String =
         if (settings.tempUnit == "F") "${(kmh / 1.609).roundToInt()} mph" else "${kmh.roundToInt()} km/h"
 
-    // Current weather plus hourly and daily forecasts, always fetched in °C (converted for showing)
+    // Météo actuelle plus prévisions horaires et journalières, toujours récupérées en °C (converties pour l'affichage)
     private fun forecast(): JSONObject {
         val spot = spot()
         return get(
@@ -282,19 +282,19 @@ class Weather(private val settings: Settings) {
         )
     }
 
-    // Where the town is (looked up once, until the town changes)
+    // Où se trouve la ville (recherchée une fois, jusqu'à ce que la ville change)
     private fun spot(): Pair<String, String> {
         val town = settings.weatherTown.trim()
-        if (town.isEmpty()) throw IllegalStateException("enter your town first")
+        if (town.isEmpty()) throw IllegalStateException("entre d'abord ta ville")
         val saved = settings.weatherSpot.split('|')
         if (saved.size == 3 && saved[0] == town) return saved[1] to saved[2]
-        val place = findPlace(town) ?: throw IllegalStateException("couldn't find \"$town\"")
+        val place = findPlace(town) ?: throw IllegalStateException("impossible de trouver « $town »")
         settings.weatherSpot = "$town|${place.second}|${place.third}"
         return place.second to place.third
     }
 
-    // "Portland, Maine" → ("Portland, Maine, United States", latitude, longitude). Uses the
-    // words after the comma to pick between places with the same name.
+    // « Portland, Maine » → (« Portland, Maine, United States », latitude, longitude). Utilise les
+    // mots après la virgule pour choisir entre des lieux portant le même nom.
     private fun findPlace(town: String): Triple<String, String, String>? {
         val name = URLEncoder.encode(town.substringBefore(',').trim(), "UTF-8")
         val hint = town.substringAfter(',', "").trim().lowercase()
@@ -313,7 +313,7 @@ class Weather(private val settings: Settings) {
 
     private fun get(url: String): JSONObject {
         client.newCall(Request.Builder().url(url).build()).execute().use { response ->
-            if (!response.isSuccessful) throw IllegalStateException("error ${response.code}")
+            if (!response.isSuccessful) throw IllegalStateException("erreur ${response.code}")
             return JSONObject(response.body?.string().orEmpty())
         }
     }

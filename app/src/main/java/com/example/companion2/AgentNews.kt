@@ -3,28 +3,28 @@ package com.example.companion2
 import android.util.Log
 import kotlin.concurrent.thread
 
-// News from coding agents and scripts on your computer ("the build finished", "I need your
-// decision"), through Orbit Desk. Any agent can send it: through MCP (Antigravity, Cursor,
-// Codex, Claude Code…), a command, or a local web request. See desk/README.md.
+// Nouvelles provenant d'agents de codage et de scripts sur ton ordinateur (« la compilation est terminée », « j'ai besoin de ta
+// décision »), via Orbit Desk. N'importe quel agent peut les envoyer : via MCP (Antigravity, Cursor,
+// Codex, Claude Code…), une commande ou une requête web locale. Voir desk/README.md.
 //
-// Orbit keeps one request open to Orbit Desk ("anything new?"), which answers the moment news
-// arrives. If you're at your desk, Orbit looks at you and says it; if you're away, it keeps it
-// and tells you when it next sees you.
+// Orbit maintient une requête ouverte vers Orbit Desk (« du nouveau ? »), qui répond dès que des nouvelles
+// arrivent. Si tu es à ton bureau, Orbit te regarde et te le dit ; si tu es absent, il les conserve
+// et te le dit lorsqu'il te voit la prochaine fois.
 class AgentEvent(
     val id: Long,
-    val kind: String,     // "done", "needs_input", "failed", "info", or "express" (a reaction only)
-    val message: String,  // short, already cleaned up by Orbit Desk
-    val source: String,   // who it's from, e.g. "Codex" (may be blank)
-    val move: String      // for "express": which reaction
+    val kind: String,     // "done", "needs_input", "failed", "info", ou "express" (une réaction seulement)
+    val message: String,  // court, déjà nettoyé par Orbit Desk
+    val source: String,   // d'où ça vient, ex. "Codex" (peut être vide)
+    val move: String      // pour "express" : quelle réaction
 )
 
 class AgentBatch(val events: List<AgentEvent>, val next: Long, val boot: String)
 
-// News waiting to be told, and whether an agent is waiting on you (the eyes' edge glows blue)
+// Nouvelles en attente d'être racontées, et si un agent t'attend (le bord des yeux brille en bleu)
 object AgentNews {
     private val pending = mutableListOf<AgentEvent>()
     @Volatile var needsYouSince = 0L
-    @Volatile var firstWaitingSince = 0L  // when the oldest news still waiting arrived
+    @Volatile var firstWaitingSince = 0L  // quand les plus anciennes nouvelles en attente sont arrivées
 
     fun add(event: AgentEvent) = synchronized(pending) {
         if (pending.isEmpty()) firstWaitingSince = System.currentTimeMillis()
@@ -45,43 +45,43 @@ object AgentNews {
 
     fun needsYou() = needsYouSince != 0L
 
-    // What Orbit says, in one or two short sentences
+    // Ce qu'Orbit dit, en une ou deux phrases courtes
     fun spoken(news: List<AgentEvent>, away: Boolean): String {
-        fun who(e: AgentEvent) = e.source.ifBlank { "Your agent" }
+        fun who(e: AgentEvent) = e.source.ifBlank { "Ton agent" }
         fun one(e: AgentEvent, withMessage: Boolean): String {
             val m = if (withMessage) e.message.trim() else ""
-            // Ends with the message's own ? or !, or a full stop
+            // Se termine par le point d'interrogation, d'exclamation ou un point du message, ou un point final
             val said = if (m.isEmpty() || m.last() in ".?!…") m else "$m."
             return when (e.kind) {
-                "done" -> if (m.isNotEmpty()) "${who(e)} is done: $said" else "${who(e)} is done."
-                "needs_input" -> if (m.isNotEmpty()) "${who(e)} needs you: $said" else "${who(e)} needs you."
-                "failed" -> if (m.isNotEmpty()) "${who(e)} hit a problem: $said" else "${who(e)} hit a problem."
-                else -> if (m.isNotEmpty()) "${who(e)} says: $said" else "News from ${who(e)}."
+                "done" -> if (m.isNotEmpty()) "${who(e)} a terminé : $said" else "${who(e)} a terminé."
+                "needs_input" -> if (m.isNotEmpty()) "${who(e)} a besoin de toi : $said" else "${who(e)} a besoin de toi."
+                "failed" -> if (m.isNotEmpty()) "${who(e)} a rencontré un problème : $said" else "${who(e)} a rencontré un problème."
+                else -> if (m.isNotEmpty()) "${who(e)} dit : $said" else "Actualités de ${who(e)}."
             }
         }
-        if (news.size == 1) return (if (away) "While you were away: " else "") + one(news[0], true)
-        // Several: what matters most first, without the details (except one that needs you)
+        if (news.size == 1) return (if (away) "Pendant ton absence : " else "") + one(news[0], true)
+        // Plusieurs : ce qui compte le plus en premier, sans les détails (sauf un qui a besoin de toi)
         val order = listOf("needs_input", "failed", "done", "info")
         val sorted = news.sortedBy { order.indexOf(it.kind).let { i -> if (i < 0) 9 else i } }
         val first = one(sorted[0], sorted[0].kind == "needs_input")
         val rest = sorted.drop(1).take(2).joinToString(" ") { one(it, false) }
         val more = sorted.size - 3
-        return (if (away) "While you were away: " else "") + "$first $rest" +
-            if (more > 0) " And $more more." else ""
+        return (if (away) "Pendant ton absence : " else "") + "$first $rest" +
+            if (more > 0) " Et $more autres." else ""
     }
 }
 
-// The connection to Orbit Desk for agent news. Runs while Orbit Desk is paired and agent news
-// is on; waits and tries again (up to every 30 seconds) when the computer can't be reached.
+// La connexion à Orbit Desk pour les actualités des agents. S'exécute tant qu'Orbit Desk est jumelé et que les actualités
+// d'agents sont activées ; attend et réessaie (jusqu'à toutes les 30 secondes) lorsque l'ordinateur est inaccessible.
 class AgentBridge(
     private val settings: Settings,
     private val desk: DeskLink,
-    private val status: () -> Map<String, String>,  // is someone at the desk, is it asleep…
+    private val status: () -> Map<String, String>,  // est-ce que quelqu'un est au bureau, est-ce endormi…
     private val onNews: (List<AgentEvent>) -> Unit
 ) {
     @Volatile private var running = false
 
-    // Paired (a secret), or paired the old way (a code), which then shows "tap Pair again"
+    // Jumelé (un secret), ou jumelé à l'ancienne (un code), qui affiche ensuite "Appuyer à nouveau sur Jumeler"
     private fun wanted() = settings.deskOn && settings.agentsOn && settings.deskAddress.isNotBlank() &&
         (settings.deskSecret.isNotBlank() || settings.deskCode.isNotBlank())
 
@@ -93,30 +93,30 @@ class AgentBridge(
             var connected = false
             while (running) {
                 if (!wanted()) {
-                    desk.agentState = "Off"
+                    desk.agentState = "Désactivé"
                     connected = false
                     Thread.sleep(3000)
                     continue
                 }
-                if (!connected) desk.agentState = "Connecting…"
+                if (!connected) desk.agentState = "Connexion…"
                 val since = settings.agentSince.toLongOrNull() ?: 0L
                 desk.events(since, settings.agentBoot, status(), quick = !connected).fold(
                     onSuccess = { batch ->
                         if (batch.boot != settings.agentBoot) settings.agentBoot = batch.boot
                         if (batch.next.toString() != settings.agentSince) settings.agentSince = batch.next.toString()
-                        desk.agentState = "✓ Connected: agents on ${settings.deskName.ifBlank { "the computer" }} can reach it"
+                        desk.agentState = "✓ Connecté : les agents sur ${settings.deskName.ifBlank { "l'ordinateur" }} peuvent l'atteindre"
                         connected = true
                         wait = 2000L
                         if (batch.events.isNotEmpty()) {
                             try {
                                 onNews(batch.events)
                             } catch (e: Exception) {
-                                Log.e("Orbit", "Agent news failed", e)
+                                Log.e("Orbit", "Actualités des agents échouées", e)
                             }
                         }
                     },
                     onFailure = { e ->
-                        desk.agentState = "Not connected: ${e.message}"
+                        desk.agentState = "Non connecté : ${e.message}"
                         connected = false
                         Thread.sleep(wait)
                         wait = (wait * 2).coerceAtMost(30_000L)

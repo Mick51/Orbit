@@ -6,6 +6,7 @@ import java.io.File
 import java.io.FilterInputStream
 import java.io.IOException
 import java.io.InputStream
+import java.text.Normalizer
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.zip.ZipInputStream
@@ -19,17 +20,27 @@ import org.vosk.LogLevel
 import org.vosk.Model
 import org.vosk.Recognizer
 
-// Vosk's small English speech model (free, offline). Downloaded once, on first use.
-const val WAKE_MODEL_NAME = "vosk-model-small-en-us-0.15"
+// Vosk's small speech model (free, offline). Downloaded once, on first use.
+const val WAKE_MODEL_NAME = "vosk-model-small"
 const val WAKE_MODEL_URL = "https://alphacephei.com/vosk/models/$WAKE_MODEL_NAME.zip"
 
 // Some wake words aren't in the speech model's dictionary, or it tends to hear them as two
 // words, so they're listened for as the everyday words they sound like
-private val ORBY = listOf("or be", "or bee", "orb e", "or b")
+private val ORBY = listOf("or be", "or bee", "orb e", "or b", "orbi", "orbie", "or bis", "au rugby")
 private val SOUNDS_LIKE = mapOf(
-    "orby" to ORBY, "orbie" to ORBY, "orbee" to ORBY,
-    "orbit" to listOf("orbit", "or bit", "orb it")
+    "orby" to ORBY,
+    "orbie" to ORBY,
+    "orbee" to ORBY,
+    "orbi" to ORBY,
+    "orbit" to listOf("orbit", "or bit", "orb it", "orbi", "orbite", "orbites"),
+    "orbite" to listOf("orbite", "orbites", "orbit", "orbi")
 )
+
+// Helper to normalize text (lowercase and remove accents) for robust Vosk matching
+private fun normalizeText(text: String): String {
+    val normalized = Normalizer.normalize(text, Normalizer.Form.NFD)
+    return Regex("\\p{InCombiningDiacriticalMarks}+").replace(normalized, "").lowercase()
+}
 
 // The wake words from settings ("orbit, orby"), as the speech model should hear them
 fun wakePhrases(text: String) = text.split(",")
@@ -81,6 +92,17 @@ class WakeWord(private val context: Context, private val settings: Settings) {
 
     private val modelDir get() = File(context.filesDir, "vosk")
     private val readyMarker get() = File(modelDir, "ready")
+    private val modelNameMarker get() = File(modelDir, ".model_name")
+
+    private fun isModelValid(): Boolean {
+        if (!readyMarker.exists() || !modelNameMarker.exists()) return false
+        return try {
+            val name = modelNameMarker.readText().trim()
+            name == WAKE_MODEL_NAME && File(modelDir, WAKE_MODEL_NAME).exists()
+        } catch (_: Exception) {
+            false
+        }
+    }
 
     // Downloads the speech model (first time only) and loads it. Safe to call again.
     fun prepare() {
@@ -105,7 +127,7 @@ class WakeWord(private val context: Context, private val settings: Settings) {
         preparing = true
         thread(name = "wake-word-setup") {
             try {
-                if (!readyMarker.exists()) download()
+                if (!isModelValid()) download()
                 status = "Loading the speech model…"
                 LibVosk.setLogLevel(LogLevel.WARNINGS)
                 model = Model(File(modelDir, WAKE_MODEL_NAME).absolutePath)
@@ -133,6 +155,7 @@ class WakeWord(private val context: Context, private val settings: Settings) {
             }
             ZipInputStream(counted.buffered()).use { zip -> unzip(zip) }
         }
+        modelNameMarker.writeText(WAKE_MODEL_NAME)
         readyMarker.writeText("ok")
     }
 
@@ -199,11 +222,13 @@ class WakeWord(private val context: Context, private val settings: Settings) {
                 val r = recognizer ?: return@execute
                 val finished = r.acceptWaveForm(sound, sound.size)
                 val result = JSONObject(if (finished) r.result else r.partialResult)
-                val heard = result.optString("text").ifEmpty { result.optString("partial") }
-                if (heard.isNotBlank()) lastHeard = heard
-                val firstWords = phrases.map { it.substringBefore(" ") }.toSet()
+                val heardRaw = result.optString("text").ifEmpty { result.optString("partial") }
+                val heard = normalizeText(heardRaw)
+                if (heardRaw.isNotBlank()) lastHeard = heardRaw
+                val normalizedPhrases = phrases.map { normalizeText(it) }
+                val firstWords = normalizedPhrases.map { it.substringBefore(" ") }.toSet()
                 if (heard.split(" ").any { it in firstWords }) onMaybe?.invoke()
-                if (phrases.any { heard.contains(it) }) {
+                if (normalizedPhrases.any { heard.contains(it) }) {
                     r.reset()
                     lastWakeAt = System.currentTimeMillis()
                     onHeard?.invoke()
@@ -269,12 +294,12 @@ class WakeWord(private val context: Context, private val settings: Settings) {
                         onMaybe?.invoke()
                     }
                 }
-                // Sure twice in a row (160 ms): a single blip from a noise or a TV doesn't count.
-                // Costs 80 ms, halves false wakes.
-                // How sure it must be: standard, or lower if it learned your voice
+                // Hybrid triggering: sure twice in a row OR instant trigger if score is high enough
                 val sure = settings.earThreshold.coerceIn(LOWEST_EAR_THRESHOLD, STANDARD_EAR_THRESHOLD)
+                val instantThreshold = (sure * 1.4f).coerceAtMost(0.65f)
+                val isInstant = score >= instantThreshold
                 earStreak = if (score >= sure) earStreak + 1 else 0
-                if (earStreak >= 2) {
+                if (isInstant || earStreak >= 2) {
                     earStreak = 0
                     earFiredAt = now
                     fast.reset()

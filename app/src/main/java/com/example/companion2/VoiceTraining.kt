@@ -9,7 +9,7 @@ import kotlin.math.sqrt
 // answer YOU: lower if your "Orby" scores lower than the voices it was trained on, never lower
 // than a safe floor (so other sounds still don't wake it) and never higher than the standard.
 const val STANDARD_EAR_THRESHOLD = 0.5f
-const val LOWEST_EAR_THRESHOLD = 0.3f
+const val LOWEST_EAR_THRESHOLD = 0.15f
 const val TRAINING_TAKES = 10
 
 class VoiceTraining(private val folder: File) {
@@ -83,13 +83,17 @@ class VoiceTraining(private val folder: File) {
         threshold = personalThreshold(scores)
         val before = scores.count { it >= STANDARD_EAR_THRESHOLD }
         val after = scores.count { it >= threshold }
+        val lowCount = scores.count { it < LOWEST_EAR_THRESHOLD }
+        val maxScore = scores.maxOrNull() ?: 0f
         result = when {
             threshold >= STANDARD_EAR_THRESHOLD ->
                 "It already knows your voice well: it caught all $after of ${scores.size}. No change needed."
             after > before ->
                 "Before: it would have caught $before of ${scores.size}. Now: $after of ${scores.size}."
             else -> "It caught $after of ${scores.size}. Your setting is now as sensitive as is safe."
-        } + if (scores.count { it < LOWEST_EAR_THRESHOLD } >= 3) {
+        } + if (lowCount >= 7 || maxScore < 0.15f) {
+            " L'accent français avec le modèle ONNX anglophone donne des scores faibles. L'accent français fonctionne mieux en désactivant « Oreille rapide » dans les paramètres (ce qui bascule automatiquement sur le modèle vocal français Vosk)."
+        } else if (lowCount >= 3) {
             " Some of your takes still scored low: try saying it a little more slowly and clearly, " +
                 "or use \"Orbit\", which it recognizes best."
         } else ""

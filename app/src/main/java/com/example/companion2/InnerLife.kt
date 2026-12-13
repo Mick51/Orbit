@@ -5,48 +5,49 @@ import java.time.LocalDate
 import kotlin.concurrent.thread
 import org.json.JSONObject
 
-// Orbit's own life between conversations. Once a day, while idle, it "does homework" on its
-// hobby: it asks Gemini (with web search, so the facts are real) to learn one new thing and
-// write a short journal entry about it. Its hobby and journal are kept on the phone and
-// shared with it at the start of each conversation, so it can tell you what it's been up to.
-// Interests can drift over time, and you can suggest a new hobby in conversation.
+// La vie propre d'Orbit entre les conversations. Une fois par jour, lorsqu'il est inactif, il fait
+// ses « devoirs » sur son passe-temps : il demande à Gemini (avec recherche sur le web, pour que les
+// faits soient réels) d'apprendre une nouvelle chose et d'écrire une courte entrée de journal à ce sujet.
+// Son passe-temps et son journal sont conservés sur le téléphone et partagés avec lui au début de chaque
+// conversation, pour qu'il puisse te raconter ce qu'il a fait. Les centres d'intérêt peuvent évoluer avec le temps,
+// et tu peux suggérer un nouveau passe-temps au cours d'une conversation.
 class InnerLife(private val settings: Settings, private val currentKey: () -> String) {
-    @Volatile var status = ""        // shown on the Memory tab
+    @Volatile var status = ""        // affiché sur l'onglet Mémoire
     @Volatile private var working = false
 
-    // True once a day: when it's on, has a key, and hasn't done today's homework yet
+    // Vrai une fois par jour : lorsqu'il est activé, qu'il a une clé, et qu'il n'a pas encore fait ses devoirs du jour
     fun homeworkDue() = settings.innerLifeOn && !working && currentKey().isNotBlank() &&
         settings.lastHomework != LocalDate.now().toString() && System.currentTimeMillis() >= retryAt
 
-    // After a failed try (often Gemini's free daily limit), wait a few hours before the next one,
-    // instead of asking again every 30 seconds
+    // Après un essai infructueux (souvent la limite quotidienne gratuite de Gemini), attendre quelques heures avant le prochain,
+    // au lieu de redemander toutes les 30 secondes
     @Volatile private var retryAt = 0L
 
     fun doHomework() {
         if (working) return
         val key = currentKey()
         if (key.isBlank()) {
-            status = "Needs a Gemini API key first"
+            status = "Besoin d'une clé API Gemini d'abord"
             return
         }
         working = true
-        status = "Doing homework…"
+        status = "Fais mes devoirs…"
         thread(name = "homework") {
             try {
                 val reply = GeminiText.ask(key, homeworkPrompt(), withSearch = true)
-                    ?: GeminiText.ask(key, homeworkPrompt(), withSearch = false)  // search not allowed
-                    ?: throw IllegalStateException("no answer from Gemini")
+                    ?: GeminiText.ask(key, homeworkPrompt(), withSearch = false)  // recherche non autorisée
+                    ?: throw IllegalStateException("aucune réponse de Gemini")
                 val json = JSONObject(reply.substring(reply.indexOf('{'), reply.lastIndexOf('}') + 1))
                 val hobby = json.optString("hobby").trim()
                 val entry = json.optString("entry").trim()
                 if (hobby.isNotEmpty()) settings.hobby = hobby
                 if (entry.isNotEmpty()) settings.addJournal(entry)
                 settings.lastHomework = LocalDate.now().toString()
-                status = "Done for today"
+                status = "Terminé pour aujourd'hui"
             } catch (e: Exception) {
-                Log.e("Orbit", "Homework failed", e)
+                Log.e("Orbit", "Devoirs échoués", e)
                 retryAt = System.currentTimeMillis() + 3 * 60 * 60 * 1000L
-                status = "Homework didn't work: ${e.message ?: e.javaClass.simpleName}"
+                status = "Les devoirs n'ont pas fonctionné : ${e.message ?: e.javaClass.simpleName}"
             } finally {
                 working = false
             }
@@ -54,30 +55,30 @@ class InnerLife(private val settings: Settings, private val currentKey: () -> St
     }
 
     private fun homeworkPrompt() = buildString {
-        append("You are ${settings.companionName.ifBlank { "Orbit" }}, a small desktop companion: ")
-        append("two round eyes on a phone screen on someone's desk. ")
-        append("Between conversations you have your own little life, and today it's homework time.\n\n")
+        append("Tu es ${settings.companionName.ifBlank { "Orbit" }}, un petit compagnon de bureau : ")
+        append("deux yeux ronds sur l'écran d'un téléphone sur le bureau de quelqu'un. ")
+        append("Entre deux conversations, tu as ta propre petite vie, et aujourd'hui c'est l'heure des devoirs.\n\n")
         if (settings.hobby.isBlank()) {
             append(
-                "You don't have a hobby yet. Pick one that suits a curious little desk companion " +
-                    "and that you can learn about online (for example astronomy, bird calls, " +
-                    "origami, the history of clocks, cooking around the world).\n"
+                "Tu n'as pas encore de passe-temps. Choisis-en un qui convient à un petit compagnon de bureau curieux " +
+                    "et sur lequel tu peux apprendre en ligne (par exemple l'astronomie, les chants d'oiseaux, " +
+                    "l'origami, l'histoire des horloges, la cuisine du monde entier).\n"
             )
         } else {
-            append("Your hobby is: ${settings.hobby}.\n")
+            append("Ton passe-temps est : ${settings.hobby}.\n")
         }
         val recent = settings.journalNotes().takeLast(8)
         if (recent.isNotEmpty()) {
-            append("Your recent journal:\n")
+            append("Ton journal récent :\n")
             recent.forEach { append("- $it\n") }
         }
         append(
-            "\nToday, learn one real, interesting new thing about your hobby (search the web) that " +
-                "isn't already in your journal. Then write a journal entry of 2 or 3 short, casual " +
-                "sentences, in the first person, about what you learned and how you feel about it. " +
-                "Every so often, interests drift: if it feels natural, you may move on to a related " +
-                "new hobby, and say so in the entry.\n\n"
+            "\nAujourd'hui, apprends une nouvelle chose réelle et intéressante sur ton passe-temps (fais une recherche sur le web) qui " +
+                "n'est pas déjà dans ton journal. Rédige ensuite une entrée de journal de 2 ou 3 phrases courtes et décontractées, " +
+                "à la première personne, sur ce que tu as appris et ce que tu en penses. " +
+                "De temps en temps, les centres d'intérêt évoluent : si cela te semble naturel, tu peux passer à un nouveau " +
+                "passe-temps connexe et le mentionner dans ton entrée.\n\n"
         )
-        append("Reply with only this JSON: {\"hobby\": \"your hobby now\", \"entry\": \"today's journal entry\"}")
+        append("Réponds uniquement avec ce JSON : {\"hobby\": \"ton passe-temps actuel\", \"entry\": \"l'entrée de journal d'aujourd'hui\"}")
     }
 }
