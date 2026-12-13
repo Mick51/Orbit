@@ -158,6 +158,8 @@ fun SettingsScreen(
 ) {
     // Opens on Orbit, or on Device if there's no key yet (that's where it goes)
     var tab by remember { mutableIntStateOf(if (gemini.hasKey()) 0 else SECTIONS.lastIndex) }
+    val config = LocalConfiguration.current
+    val isPortrait = config.screenHeightDp > config.screenWidthDp || settings.portrait
 
     MaterialTheme(colorScheme = SettingsColors) {
         Box(
@@ -165,41 +167,86 @@ fun SettingsScreen(
                 .fillMaxSize()
                 .background(Brush.verticalGradient(listOf(Color(0xFF0D0F14), Backdrop)))
         ) {
-            Row(Modifier.fillMaxSize().padding(16.dp)) {
-                SectionList(tab) { tab = it }
-                Spacer(Modifier.width(24.dp))
-                Column(Modifier.weight(1f).fillMaxSize()) {
-                    // Title of the section, and the way back to the eyes
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+            if (isPortrait) {
+                Column(Modifier.fillMaxSize().padding(16.dp)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
+                    ) {
                         Column(Modifier.weight(1f).padding(end = 16.dp)) {
                             Text(
-                                SECTIONS[tab].name, fontSize = 28.sp, fontWeight = FontWeight.SemiBold,
+                                SECTIONS[tab].name, fontSize = 24.sp, fontWeight = FontWeight.SemiBold,
                                 color = Ink, letterSpacing = (-0.3).sp
                             )
-                            Text(SECTIONS[tab].about, fontSize = 14.sp, color = Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(SECTIONS[tab].about, fontSize = 13.sp, color = Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                         BackButton(onClose)
                     }
-                    Crossfade(targetState = tab, animationSpec = tween(180), label = "section") { shown ->
-                        val name = SECTIONS[shown].name
-                        if (name == "Yeux") {
-                            // Eyes: live preview on the left, options scrolling on the right
-                            Row(Modifier.fillMaxSize().padding(top = 12.dp)) {
-                                EyePreview(
-                                    settings,
-                                    Modifier.weight(0.42f).fillMaxSize().padding(bottom = 8.dp)
-                                        .clip(RoundedCornerShape(24.dp)).background(Color.Black)
-                                )
-                                Spacer(Modifier.width(20.dp))
-                                SettingsPage(Modifier.weight(0.58f)) { EyesPage(settings) }
+                    SectionList(tab, isPortrait = true) { tab = it }
+                    Spacer(Modifier.height(12.dp))
+                    Box(Modifier.weight(1f).fillMaxWidth()) {
+                        Crossfade(targetState = tab, animationSpec = tween(180), label = "section") { shown ->
+                            val name = SECTIONS[shown].name
+                            if (name == "Yeux") {
+                                Column(Modifier.fillMaxSize()) {
+                                    EyePreview(
+                                        settings,
+                                        Modifier.fillMaxWidth().height(180.dp)
+                                            .clip(RoundedCornerShape(20.dp)).background(Color.Black)
+                                    )
+                                    Spacer(Modifier.height(12.dp))
+                                    SettingsPage(Modifier.weight(1f)) { EyesPage(settings) }
+                                }
+                            } else {
+                                SettingsPage(Modifier.fillMaxSize()) {
+                                    when (name) {
+                                        "Orbit" -> OrbitPage(settings, mic, gemini, wake, life, sounds, weather, gestures, onHatch, onTryMove)
+                                        "Musique" -> MusicPage(settings, player)
+                                        "Confidentialité" -> PrivacyPage(settings, people, calendar)
+                                        else -> DevicePage(settings, gemini, heat, neck, desk, player, onFindScreen)
+                                    }
+                                }
                             }
-                        } else {
-                            SettingsPage(Modifier.fillMaxSize()) {
-                                when (name) {
-                                    "Orbit" -> OrbitPage(settings, mic, gemini, wake, life, sounds, weather, gestures, onHatch, onTryMove)
-                                    "Musique" -> MusicPage(settings, player)
-                                    "Confidentialité" -> PrivacyPage(settings, people, calendar)
-                                    else -> DevicePage(settings, gemini, heat, neck, desk, player, onFindScreen)
+                        }
+                    }
+                }
+            } else {
+                Row(Modifier.fillMaxSize().padding(16.dp)) {
+                    SectionList(tab, isPortrait = false) { tab = it }
+                    Spacer(Modifier.width(24.dp))
+                    Column(Modifier.weight(1f).fillMaxSize()) {
+                        // Title of the section, and the way back to the eyes
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f).padding(end = 16.dp)) {
+                                Text(
+                                    SECTIONS[tab].name, fontSize = 28.sp, fontWeight = FontWeight.SemiBold,
+                                    color = Ink, letterSpacing = (-0.3).sp
+                                )
+                                Text(SECTIONS[tab].about, fontSize = 14.sp, color = Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                            BackButton(onClose)
+                        }
+                        Crossfade(targetState = tab, animationSpec = tween(180), label = "section") { shown ->
+                            val name = SECTIONS[shown].name
+                            if (name == "Yeux") {
+                                // Eyes: live preview on the left, options scrolling on the right
+                                Row(Modifier.fillMaxSize().padding(top = 12.dp)) {
+                                    EyePreview(
+                                        settings,
+                                        Modifier.weight(0.42f).fillMaxSize().padding(bottom = 8.dp)
+                                            .clip(RoundedCornerShape(24.dp)).background(Color.Black)
+                                    )
+                                    Spacer(Modifier.width(20.dp))
+                                    SettingsPage(Modifier.weight(0.58f)) { EyesPage(settings) }
+                                }
+                            } else {
+                                SettingsPage(Modifier.fillMaxSize()) {
+                                    when (name) {
+                                        "Orbit" -> OrbitPage(settings, mic, gemini, wake, life, sounds, weather, gestures, onHatch, onTryMove)
+                                        "Musique" -> MusicPage(settings, player)
+                                        "Confidentialité" -> PrivacyPage(settings, people, calendar)
+                                        else -> DevicePage(settings, gemini, heat, neck, desk, player, onFindScreen)
+                                    }
                                 }
                             }
                         }
@@ -213,38 +260,73 @@ fun SettingsScreen(
 // The list of sections down the left side. Every section fits without scrolling on a phone
 // held sideways; on a very short screen the list scrolls rather than hiding anything.
 @Composable
-private fun SectionList(selected: Int, onSelect: (Int) -> Unit) {
-    Column(
-        Modifier
-            .width(212.dp)
-            .fillMaxHeight()
-            .clip(RoundedCornerShape(24.dp))
-            .background(Panel)
-            .border(1.dp, Hairline, RoundedCornerShape(24.dp))
-            .verticalScroll(rememberScrollState())
-            .padding(8.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically)
-    ) {
-        SECTIONS.forEachIndexed { i, section ->
-            val on = i == selected
-            val tint = if (on) Accent else Muted
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .height(46.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(if (on) Accent.copy(alpha = 0.12f) else Color.Transparent)
-                    .clickable { onSelect(i) }
-                    .padding(horizontal = 12.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                SectionIcon(section.name, tint)
-                Spacer(Modifier.width(12.dp))
-                Text(
-                    section.name, fontSize = 15.sp, maxLines = 1,
-                    fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
-                    color = if (on) Ink else Muted
-                )
+private fun SectionList(selected: Int, isPortrait: Boolean = false, onSelect: (Int) -> Unit) {
+    if (isPortrait) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(16.dp))
+                .background(Panel)
+                .border(1.dp, Hairline, RoundedCornerShape(16.dp))
+                .horizontalScroll(rememberScrollState())
+                .padding(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.Start),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            SECTIONS.forEachIndexed { i, section ->
+                val on = i == selected
+                val tint = if (on) Accent else Muted
+                Row(
+                    Modifier
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(if (on) Accent.copy(alpha = 0.12f) else Color.Transparent)
+                        .clickable { onSelect(i) }
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    SectionIcon(section.name, tint)
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        section.name, fontSize = 14.sp, maxLines = 1,
+                        fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
+                        color = if (on) Ink else Muted
+                    )
+                }
+            }
+        }
+    } else {
+        Column(
+            Modifier
+                .width(212.dp)
+                .fillMaxHeight()
+                .clip(RoundedCornerShape(24.dp))
+                .background(Panel)
+                .border(1.dp, Hairline, RoundedCornerShape(24.dp))
+                .verticalScroll(rememberScrollState())
+                .padding(8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically)
+        ) {
+            SECTIONS.forEachIndexed { i, section ->
+                val on = i == selected
+                val tint = if (on) Accent else Muted
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(46.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(if (on) Accent.copy(alpha = 0.12f) else Color.Transparent)
+                        .clickable { onSelect(i) }
+                        .padding(horizontal = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    SectionIcon(section.name, tint)
+                    Spacer(Modifier.width(12.dp))
+                    Text(
+                        section.name, fontSize = 15.sp, maxLines = 1,
+                        fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
+                        color = if (on) Ink else Muted
+                    )
+                }
             }
         }
     }

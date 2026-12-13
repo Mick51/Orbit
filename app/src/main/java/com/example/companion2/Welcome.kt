@@ -37,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -81,6 +82,8 @@ fun Welcome(settings: Settings, gemini: GeminiLive, onDone: () -> Unit) {
         )
     )
     var step by remember { mutableIntStateOf(0) }
+    val config = LocalConfiguration.current
+    val isPortrait = config.screenHeightDp > config.screenWidthDp || settings.portrait
 
     MaterialTheme(colorScheme = SettingsColors) {
         Box(
@@ -88,100 +91,203 @@ fun Welcome(settings: Settings, gemini: GeminiLive, onDone: () -> Unit) {
                 .fillMaxSize()
                 .background(Brush.radialGradient(listOf(Color(0xFF0E1620), Backdrop), radius = 1400f))
         ) {
-            Row(Modifier.fillMaxSize().padding(24.dp)) {
-                // Orbit itself, looking about, while it talks you through it
-                EyePreview(settings, Modifier.weight(0.4f).fillMaxSize().clip(MaterialTheme.shapes.extraLarge))
-                Spacer(Modifier.width(32.dp))
-                Column(Modifier.weight(0.6f).fillMaxSize()) {
-                    // Progress dots, and the way out
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            steps.indices.forEach { i ->
-                                val wide by animateDpAsState(if (i == step) 22.dp else 7.dp, tween(250), label = "dot")
-                                Box(
-                                    Modifier
-                                        .height(7.dp)
-                                        .width(wide)
-                                        .clip(CircleShape)
-                                        .background(if (i <= step) Accent else Hairline)
-                                )
+            if (isPortrait) {
+                Column(Modifier.fillMaxSize().padding(16.dp)) {
+                    // Orbit itself, looking about
+                    EyePreview(
+                        settings,
+                        Modifier.fillMaxWidth().height(160.dp).clip(MaterialTheme.shapes.extraLarge)
+                    )
+                    Spacer(Modifier.height(16.dp))
+                    Column(Modifier.weight(1f).fillMaxWidth()) {
+                        // Progress dots, and the way out
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                steps.indices.forEach { i ->
+                                    val wide by animateDpAsState(if (i == step) 22.dp else 7.dp, tween(250), label = "dot")
+                                    Box(
+                                        Modifier
+                                            .height(7.dp)
+                                            .width(wide)
+                                            .clip(CircleShape)
+                                            .background(if (i <= step) Accent else Hairline)
+                                    )
+                                }
+                            }
+                            if (step < steps.lastIndex) {
+                                TextButton(onClick = onDone) { Text("Passer la configuration", color = Muted, fontSize = 14.sp) }
                             }
                         }
-                        if (step < steps.lastIndex) {
-                            TextButton(onClick = onDone) { Text("Passer la configuration", color = Muted, fontSize = 15.sp) }
-                        }
-                    }
 
-                    AnimatedContent(
-                        targetState = step,
-                        transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(160)) },
-                        modifier = Modifier.weight(1f),
-                        label = "step"
-                    ) { shown ->
-                        Column(
-                            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = 20.dp),
-                            verticalArrangement = Arrangement.spacedBy(14.dp)
-                        ) {
-                            Text(
-                                steps[shown].title, fontSize = 32.sp, fontWeight = FontWeight.SemiBold,
-                                color = Ink, letterSpacing = (-0.4).sp
-                            )
-                            Text(steps[shown].text, fontSize = 16.sp, color = Muted, lineHeight = 23.sp)
-                            when (shown) {
-                                1 -> KeySetup(settings, gemini)
-                                2 -> {
-                                    OutlinedTextField(
-                                        value = settings.companionName,
-                                        onValueChange = { settings.companionName = it },
+                        AnimatedContent(
+                            targetState = step,
+                            transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(160)) },
+                            modifier = Modifier.weight(1f),
+                            label = "step"
+                        ) { shown ->
+                            Column(
+                                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = 12.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Text(
+                                    steps[shown].title, fontSize = 26.sp, fontWeight = FontWeight.SemiBold,
+                                    color = Ink, letterSpacing = (-0.4).sp
+                                )
+                                Text(steps[shown].text, fontSize = 15.sp, color = Muted, lineHeight = 21.sp)
+                                when (shown) {
+                                    1 -> KeySetup(settings, gemini)
+                                    2 -> {
+                                        OutlinedTextField(
+                                            value = settings.companionName,
+                                            onValueChange = { settings.companionName = it },
+                                            singleLine = true,
+                                            label = { Text("Nom") },
+                                            modifier = Modifier.fillMaxWidth()
+                                        )
+                                        VoicePicker(settings, gemini)
+                                    }
+                                    3 -> OutlinedTextField(
+                                        value = settings.userName,
+                                        onValueChange = { settings.userName = it },
                                         singleLine = true,
-                                        label = { Text("Nom") },
+                                        label = { Text("Ton nom") },
                                         modifier = Modifier.fillMaxWidth()
                                     )
-                                    VoicePicker(settings, gemini)
-                                }
-                                3 -> OutlinedTextField(
-                                    value = settings.userName,
-                                    onValueChange = { settings.userName = it },
-                                    singleLine = true,
-                                    label = { Text("Ton nom") },
-                                    modifier = Modifier.fillMaxWidth()
-                                )
-                                4 -> {
-                                    ApplianceSettings(settings)
-                                    Text(
-                                        "Conseil : active la protection de batterie de ton téléphone (Samsung : \"Protection " +
-                                            "de la batterie\") pour qu'il reste en bon état tout en étant branché toute la journée.",
-                                        color = Muted, fontSize = 14.sp
-                                    )
-                                }
-                                5 -> if (!gemini.hasKey()) {
-                                    Text(
-                                        "Pas encore de clé, donc je ne peux pas parler. Ajoute-la à tout moment : reste appuyé " +
-                                            "sur mes yeux → Conversation.",
-                                        color = Accent, fontSize = 15.sp
-                                    )
+                                    4 -> {
+                                        ApplianceSettings(settings)
+                                        Text(
+                                            "Conseil : active la protection de batterie de ton téléphone (Samsung : \"Protection " +
+                                                "de la batterie\") pour qu'il reste en bon état tout en étant branché toute la journée.",
+                                            color = Muted, fontSize = 14.sp
+                                        )
+                                    }
+                                    5 -> if (!gemini.hasKey()) {
+                                        Text(
+                                            "Pas encore de clé, donc je ne peux pas parler. Ajoute-la à tout moment : reste appuyé " +
+                                                "sur mes yeux → Conversation.",
+                                            color = Accent, fontSize = 15.sp
+                                        )
+                                    }
                                 }
                             }
                         }
-                    }
 
-                    // Back and Next
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        if (step > 0) {
-                            Text(
-                                "Retour", color = Muted, fontSize = 16.sp,
-                                modifier = Modifier.clip(CircleShape).clickable { step-- }.padding(horizontal = 16.dp, vertical = 12.dp)
-                            )
+                        // Back and Next
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (step > 0) {
+                                Text(
+                                    "Retour", color = Muted, fontSize = 16.sp,
+                                    modifier = Modifier.clip(CircleShape).clickable { step-- }.padding(horizontal = 16.dp, vertical = 12.dp)
+                                )
+                            }
+                            Spacer(Modifier.weight(1f))
+                            val label = when {
+                                step == 1 && !gemini.hasKey() -> "Plus tard"
+                                else -> steps[step].next
+                            }
+                            Button(
+                                onClick = { if (step < steps.lastIndex) step++ else onDone() },
+                                modifier = Modifier.height(48.dp).width(180.dp)
+                            ) { Text(label, fontSize = 16.sp, fontWeight = FontWeight.SemiBold) }
                         }
-                        Spacer(Modifier.weight(1f))
-                        val label = when {
-                            step == 1 && !gemini.hasKey() -> "Plus tard"
-                            else -> steps[step].next
+                    }
+                }
+            } else {
+                Row(Modifier.fillMaxSize().padding(24.dp)) {
+                    // Orbit itself, looking about, while it talks you through it
+                    EyePreview(settings, Modifier.weight(0.4f).fillMaxSize().clip(MaterialTheme.shapes.extraLarge))
+                    Spacer(Modifier.width(32.dp))
+                    Column(Modifier.weight(0.6f).fillMaxSize()) {
+                        // Progress dots, and the way out
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                steps.indices.forEach { i ->
+                                    val wide by animateDpAsState(if (i == step) 22.dp else 7.dp, tween(250), label = "dot")
+                                    Box(
+                                        Modifier
+                                            .height(7.dp)
+                                            .width(wide)
+                                            .clip(CircleShape)
+                                            .background(if (i <= step) Accent else Hairline)
+                                    )
+                                }
+                            }
+                            if (step < steps.lastIndex) {
+                                TextButton(onClick = onDone) { Text("Passer la configuration", color = Muted, fontSize = 15.sp) }
+                            }
                         }
-                        Button(
-                            onClick = { if (step < steps.lastIndex) step++ else onDone() },
-                            modifier = Modifier.height(54.dp).width(200.dp)
-                        ) { Text(label, fontSize = 18.sp, fontWeight = FontWeight.SemiBold) }
+
+                        AnimatedContent(
+                            targetState = step,
+                            transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(160)) },
+                            modifier = Modifier.weight(1f),
+                            label = "step"
+                        ) { shown ->
+                            Column(
+                                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = 20.dp),
+                                verticalArrangement = Arrangement.spacedBy(14.dp)
+                            ) {
+                                Text(
+                                    steps[shown].title, fontSize = 32.sp, fontWeight = FontWeight.SemiBold,
+                                    color = Ink, letterSpacing = (-0.4).sp
+                                )
+                                Text(steps[shown].text, fontSize = 16.sp, color = Muted, lineHeight = 23.sp)
+                                when (shown) {
+                                    1 -> KeySetup(settings, gemini)
+                                    2 -> {
+                                        OutlinedTextField(
+                                            value = settings.companionName,
+                                            onValueChange = { settings.companionName = it },
+                                            singleLine = true,
+                                            label = { Text("Nom") },
+                                            modifier = Modifier.fillMaxWidth()
+                                        )
+                                        VoicePicker(settings, gemini)
+                                    }
+                                    3 -> OutlinedTextField(
+                                        value = settings.userName,
+                                        onValueChange = { settings.userName = it },
+                                        singleLine = true,
+                                        label = { Text("Ton nom") },
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                    4 -> {
+                                        ApplianceSettings(settings)
+                                        Text(
+                                            "Conseil : active la protection de batterie de ton téléphone (Samsung : \"Protection " +
+                                                "de la batterie\") pour qu'il reste en bon état tout en étant branché toute la journée.",
+                                            color = Muted, fontSize = 14.sp
+                                        )
+                                    }
+                                    5 -> if (!gemini.hasKey()) {
+                                        Text(
+                                            "Pas encore de clé, donc je ne peux pas parler. Ajoute-la à tout moment : reste appuyé " +
+                                                "sur mes yeux → Conversation.",
+                                            color = Accent, fontSize = 15.sp
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        // Back and Next
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (step > 0) {
+                                Text(
+                                    "Retour", color = Muted, fontSize = 16.sp,
+                                    modifier = Modifier.clip(CircleShape).clickable { step-- }.padding(horizontal = 16.dp, vertical = 12.dp)
+                                )
+                            }
+                            Spacer(Modifier.weight(1f))
+                            val label = when {
+                                step == 1 && !gemini.hasKey() -> "Plus tard"
+                                else -> steps[step].next
+                            }
+                            Button(
+                                onClick = { if (step < steps.lastIndex) step++ else onDone() },
+                                modifier = Modifier.height(54.dp).width(200.dp)
+                            ) { Text(label, fontSize = 18.sp, fontWeight = FontWeight.SemiBold) }
+                        }
                     }
                 }
             }

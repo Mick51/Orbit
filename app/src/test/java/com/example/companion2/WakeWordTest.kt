@@ -12,13 +12,13 @@ class WakeWordTest {
         assertTrue(onlyOrbitNames(" Orbit "))
         assertTrue(onlyOrbitNames("orbit,or-bee,orbie"))
         assertTrue(onlyOrbitNames("orbit, orby, orbi"))
+        assertTrue(onlyOrbitNames("orbite"))
     }
 
     @Test
     fun otherWakeWordsUseTheSpeechRecognizer() {
         assertFalse(onlyOrbitNames("hey computer"))
         assertFalse(onlyOrbitNames("orbit, buddy"))  // one unknown word: the fast ear can't hear it
-        assertFalse(onlyOrbitNames("orbite"))        // "orbite" uses the French Vosk model
         assertFalse(onlyOrbitNames(""))
         assertFalse(onlyOrbitNames(" , "))
     }

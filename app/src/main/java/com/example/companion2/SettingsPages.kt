@@ -588,9 +588,19 @@ fun MusicPage(settings: Settings, player: MusicControl) {
 
 @Composable
 fun PrivacyPage(settings: Settings, people: People, calendar: DayCalendar) {
+    val context = LocalContext.current
     val name = settings.companionName.ifBlank { "Orbit" }
     val askCalendar = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
-        settings.calendarOn = ok
+        if (ok) {
+            settings.calendarOn = true
+        } else {
+            settings.calendarOn = false
+            val intent = android.content.Intent(
+                android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                android.net.Uri.fromParts("package", context.packageName, null)
+            )
+            context.startActivity(intent)
+        }
     }
     var confirmWipe by remember { mutableStateOf(false) }
 
@@ -888,6 +898,15 @@ fun DevicePage(
         Slider(value = settings.nightStart, onValueChange = { settings.nightStart = it }, valueRange = 0f..23f, steps = 22)
         SettingTitle("Fin de nuit : ${hourLabel(settings.nightEnd.toInt())}", "")
         Slider(value = settings.nightEnd, onValueChange = { settings.nightEnd = it }, valueRange = 0f..23f, steps = 22)
+    }
+
+    SettingTitle(
+        "Orientation de l'écran",
+        "Choisis comment le téléphone est posé : à l'horizontale (paysage) ou à la verticale (portrait)."
+    )
+    ChoiceRow {
+        Choice("Paysage", !settings.portrait) { settings.portrait = false }
+        Choice("Portrait", settings.portrait) { settings.portrait = true }
     }
 
     SwitchSetting(

@@ -103,13 +103,14 @@ class Speaker(private val audio: AudioManager) {
     // Call mode plays like a speakerphone call, so the phone's echo cancelling can remove
     // Orbit's own voice from the microphone. That's what lets you interrupt it.
     @Volatile private var callMode = false
+    @Volatile private var inConversation = false
 
     // Switching into (and out of) call mode can take a noticeable moment on some phones, so it's
     // done on the sound thread: never on the main thread, where it would make the eyes stutter.
     // The same thread plays the voice, so the switch always finishes before any of it plays.
     fun beginConversation(call: Boolean) {
         callMode = call
-        if (!call) return
+        inConversation = true
         audioThread.execute {
             try {
                 audio.mode = AudioManager.MODE_IN_COMMUNICATION
@@ -128,8 +129,9 @@ class Speaker(private val audio: AudioManager) {
     }
 
     fun endConversation() {
-        if (!callMode) return
+        if (!inConversation) return
         callMode = false
+        inConversation = false
         audioThread.execute {
             try {
                 if (Build.VERSION.SDK_INT >= 31) {

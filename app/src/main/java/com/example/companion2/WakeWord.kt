@@ -26,13 +26,13 @@ const val WAKE_MODEL_URL = "https://alphacephei.com/vosk/models/$WAKE_MODEL_NAME
 
 // Some wake words aren't in the speech model's dictionary, or it tends to hear them as two
 // words, so they're listened for as the everyday words they sound like
-private val ORBY_FR = listOf("or bis", "or bi", "au rugby", "hors bi", "orbite", "orbites", "or", "bis")
+private val ORBY_FR = listOf("or bis", "or bi", "or bee", "au rugby", "hors bi", "orbite", "orbites")
 private val SOUNDS_LIKE = mapOf(
     "orby" to ORBY_FR,
     "orbie" to ORBY_FR,
     "orbee" to ORBY_FR,
     "orbi" to ORBY_FR,
-    "orbit" to listOf("orbite", "orbites", "or bis", "or bi", "au rugby"),
+    "orbit" to listOf("orbit", "or bit", "orbite", "orbites", "or bis", "or bi", "au rugby"),
     "orbite" to listOf("orbite", "orbites", "or bis", "or bi")
 )
 
@@ -118,6 +118,14 @@ class WakeWord(private val context: Context, private val settings: Settings) {
                 status = "Prêt (oreille rapide) · dis « ${settings.wakePhrase.trim()} »"
                 return
             }
+        }
+        if (ear != null) {
+            try {
+                ear?.close()
+            } catch (e: Exception) {
+                Log.w("Orbit", "Failed to close ear", e)
+            }
+            ear = null
         }
         if (model != null) {
             status = "Prêt (vocal FR) · dis « ${settings.wakePhrase.trim()} »"
@@ -227,8 +235,11 @@ class WakeWord(private val context: Context, private val settings: Settings) {
                 if (heardRaw.isNotBlank()) lastHeard = heardRaw
                 val normalizedPhrases = phrases.map { normalizeText(it) }
                 val firstWords = normalizedPhrases.map { it.substringBefore(" ") }.toSet()
-                if (heard.split(" ").any { it in firstWords }) onMaybe?.invoke()
-                if (normalizedPhrases.any { heard.contains(it) }) {
+                val tokens = heard.split(Regex("\\s+")).filter { it.isNotEmpty() }
+                if (tokens.any { it in firstWords }) onMaybe?.invoke()
+                val matched = tokens.any { it in normalizedPhrases } ||
+                    tokens.zipWithNext { a, b -> "$a $b" }.any { it in normalizedPhrases }
+                if (matched) {
                     r.reset()
                     lastWakeAt = System.currentTimeMillis()
                     onHeard?.invoke()
@@ -281,7 +292,6 @@ class WakeWord(private val context: Context, private val settings: Settings) {
         worker.execute {
             try {
                 if (gap) {
-                    fast.reset()
                     earStreak = 0
                 }
                 val score = fast.accept(sound) ?: return@execute
@@ -295,8 +305,8 @@ class WakeWord(private val context: Context, private val settings: Settings) {
                     }
                 }
                 // Hybrid triggering: sure twice in a row OR instant trigger if score is high enough
-                val sure = settings.earThreshold.coerceIn(LOWEST_EAR_THRESHOLD, STANDARD_EAR_THRESHOLD)
-                val instantThreshold = (sure * 1.4f).coerceAtMost(0.65f)
+                val sure = settings.earThreshold.coerceIn(LOWEST_EAR_THRESHOLD, 0.25f)
+                val instantThreshold = (sure * 1.35f).coerceAtMost(0.45f)
                 val isInstant = score >= instantThreshold
                 earStreak = if (score >= sure) earStreak + 1 else 0
                 if (isInstant || earStreak >= 2) {

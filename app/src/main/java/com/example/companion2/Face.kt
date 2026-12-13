@@ -760,7 +760,9 @@ fun Face(
             val roomY = (size.height / 2f - tallest / 2f - glowReach).coerceAtLeast(0f)
             val roomX = (size.width / 2f - gap / 2f - eyeSize - glowReach).coerceAtLeast(0f)
             val centerX = size.width / 2f + (look * size.width * 0.22f).coerceIn(-roomX, roomX)
-            val centerY = size.height / 2f + (lookUpDown * size.height * 0.32f).coerceIn(-roomY, roomY)
+            val isPortraitCanvas = size.height > size.width
+            val portraitLift = if (isPortraitCanvas) size.height * 0.10f * (1f - zoom) else 0f
+            val centerY = (size.height / 2f + (lookUpDown * size.height * 0.32f) - portraitLift).coerceIn(roomY, (size.height - roomY).coerceAtLeast(roomY))
             val smiling = smile.value * (1f - zoom)
             val squinting = lerp(squint.value, 1f, zoom)
 

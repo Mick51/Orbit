@@ -781,8 +781,12 @@ class MainActivity : ComponentActivity() {
     // once the screen has turned, they start again (unless the back camera is busy; it restarts the
     // front camera itself when it's done). The neck turns over in Neck.send.
     private fun applyHanging() {
-        val wanted = if (settings.glados) ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE
-        else ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+        val wanted = when {
+            settings.portrait && settings.glados -> ActivityInfo.SCREEN_ORIENTATION_REVERSE_PORTRAIT
+            settings.portrait -> ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+            settings.glados -> ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE
+            else -> ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+        }
         if (requestedOrientation != wanted) requestedOrientation = wanted
         @Suppress("DEPRECATION")
         val rotation = windowManager.defaultDisplay.rotation
@@ -1503,14 +1507,18 @@ class MainActivity : ComponentActivity() {
             replyWantedAt = 0L
             return
         }
-        // Two loud moments in a row (0.1 s): that's you talking, not a click
+        val now = System.currentTimeMillis()
+        val elapsed = now - at
+        if (elapsed <= 200) {
+            replyLoud = 0
+            return
+        }
         replyLoud = if (level > settings.voiceThreshold) replyLoud + 1 else 0
-        if (replyLoud >= 2) {
+        if (replyLoud >= 3) {
             replyWantedAt = 0L
             return
         }
-        val now = System.currentTimeMillis()
-        if (now - at >= 500) {
+        if (elapsed >= 500) {
             replyWantedAt = 0L
             val clip = replies.replyClip(settings.voice) ?: return
             sounds.repliedAt = now

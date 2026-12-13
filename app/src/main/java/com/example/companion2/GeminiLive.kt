@@ -362,7 +362,7 @@ class GeminiLive(
     private fun claimWarm(fastEar: Boolean) {
         warm = false
         ConvoLog.begin("You said its name (already connected)")
-        skipChunks = if (fastEar) 2 else 4
+        skipChunks = 0
         wokenByName = true
         status = if (ready) "À l'écoute… (touche pour arrêter)" else "Connexion…"
         speaker.beginConversation(call = settings.allowInterrupt)
@@ -490,7 +490,8 @@ class GeminiLive(
     // Called with each 50 ms of your voice
     fun sendSound(sound: ByteArray, level: Float) {
         if (warm) return  // only connected early: nothing is sent unless its name comes
-        if (System.currentTimeMillis() < muteUntil) return  // its own "Yes?"
+        val now = System.currentTimeMillis()
+        val talking = speaker.busy()
         if (!ready) {
             // Still connecting: hold on to up to 5 seconds of sound (but not the end of its name,
             // when the wake word started it: that's what made it hear "or B")
@@ -504,12 +505,12 @@ class GeminiLive(
             }
             return
         }
-        val now = System.currentTimeMillis()
-        val talking = speaker.busy()
+        if (talking && now >= muteUntil && !settings.allowInterrupt) {
+            lastActivity = now
+            return
+        }
         if (talking) {
             lastActivity = now
-            // Without interrupting, don't send while it talks (so it can't hear itself)
-            if (!settings.allowInterrupt) return
         } else if (level > settings.voiceThreshold) {
             // Loud enough to be a voice: the eyes look attentive. But a loud sound alone (a fan,
             // a clatter, the neck's own motors) isn't you talking: it only counts as talking, and
@@ -1009,9 +1010,9 @@ class GeminiLive(
         append("\n\n$TRUTHFUL")
         if (wokenByName) {
             append(
-                "\n\nOn vient de t'appeler par ton nom pour démarrer cette conversation, et généralement la personne " +
-                    "demande ce qu'elle veut dans la foulée. Ne la salue pas et ne dis pas bonjour : réponds " +
-                    "directement à sa question. Si elle n'a encore rien demandé, attends silencieusement qu'elle le fasse."
+                "\n\nOn vient de t'appeler par ton nom pour démarrer cette conversation. " +
+                    "Ne la salue pas et ne dis pas « bonjour » : réponds directement à la question ou à la demande qui suit immédiatement ton nom. " +
+                    "Si la personne t'a seulement appelé par ton nom sans poser de question immédiate, accuse brièvement réception (par exemple « Oui ? », « Je t'écoute ») au lieu de rester silencieux."
             )
         }
         append("\n\n$LANGUAGE_RULE")
@@ -1250,11 +1251,13 @@ class GeminiLive(
             replyFinished = true
         }
         content.optJSONObject("inputTranscription")?.optString("text")?.let { words ->
-            addToTranscript("Them", words)
-            ConvoLog.heard(words)
-            if (words.isNotBlank()) {  // real words, not just a noise: now it waits for the reply
-                lastActivity = System.currentTimeMillis()
-                if (!speaker.busy()) waitingForReply = true
+            if (System.currentTimeMillis() >= muteUntil) {
+                addToTranscript("Them", words)
+                ConvoLog.heard(words)
+                if (words.isNotBlank()) {  // real words, not just a noise: now it waits for the reply
+                    lastActivity = System.currentTimeMillis()
+                    if (!speaker.busy()) waitingForReply = true
+                }
             }
         }
         content.optJSONObject("outputTranscription")?.optString("text")?.let { words ->
