@@ -99,7 +99,7 @@ fun screenNotFound(why: String) = "(Tu as cherché son écran d'ordinateur autou
     "l'écran plutôt qu'en face.)"
 
 // Ce que disent les rappels lorsqu'il s'agit d'une session de concentration se terminant
-const val FOCUS_LABEL = "Focus session"
+const val FOCUS_LABEL = "Session de concentration"
 const val FOCUS_DONE = "(Sa session de concentration vient de se terminer. Célèbre cela en quelques mots joyeux et " +
     "suggère une petite pause : s'étirer, boire de l'eau, regarder par la fenêtre.)"
 
