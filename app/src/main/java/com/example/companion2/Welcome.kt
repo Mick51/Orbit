@@ -53,31 +53,31 @@ fun Welcome(settings: Settings, gemini: GeminiLive, onDone: () -> Unit) {
     val name = settings.companionName.ifBlank { "Orbit" }
     val steps = listOf(
         Step(
-            "Hi, I'm $name.",
-            "I'm a little companion for your desk. I'll keep an eye out for you, chat when you " +
-                "want, and keep you company. Let's get me set up. It takes about a minute.",
-            next = "Let's go"
+            "Salut, je suis $name.",
+            "Je suis un petit compagnon pour ton bureau. Je garderai un œil sur toi, discuterai quand tu le " +
+                "souhaites, et te tiendrai compagnie. Commençons ma configuration. Ça prend environ une minute.",
+            next = "C'est parti"
         ),
         Step(
-            "First, a key for my voice",
-            "I talk using Google's Gemini, and keys are free. Tap Get a free key, sign in and " +
-                "copy your key, then come back here and tap Paste."
+            "D'abord, une clé pour ma voix",
+            "Je parle en utilisant Gemini de Google, et les clés sont gratuites. Appuie sur Obtenir une clé gratuite, connecte-toi et " +
+                "copie ta clé, puis reviens ici et appuie sur Coller."
         ),
-        Step("What should I sound like?", "Choose my name and voice. Tap a voice to hear it."),
+        Step("Comment devrais-je parler ?", "Choisis mon nom et ma voix. Appuie sur une voix pour l'entendre."),
         Step(
-            "And who are you?",
-            "What should I call you? You can leave this; I'll ask when we first talk."
-        ),
-        Step(
-            "Make me feel at home",
-            "I work best as a little appliance: plugged in, sideways, always on. You can change " +
-                "these any time in settings (Device)."
+            "Et qui es-tu ?",
+            "Comment dois-je t'appeler ? Tu peux ignorer ça ; je demanderai quand on parlera pour la première fois."
         ),
         Step(
-            "All set!",
-            "Tap my eyes to talk, or just say \"Hey Orby\". Double-tap to put me to sleep, and " +
-                "press and hold for settings.",
-            next = "Say hello"
+            "Mets-moi à l'aise",
+            "Je fonctionne mieux comme un petit appareil : branché, sur le côté, toujours allumé. Tu peux changer " +
+                "cela à tout moment dans les réglages (Appareil)."
+        ),
+        Step(
+            "Tout est prêt !",
+            "Touche mes yeux pour parler, ou dis juste \"Hey Orby\". Double-touche pour me mettre en veille, et " +
+                "reste appuyé pour les réglages.",
+            next = "Dire bonjour"
         )
     )
     var step by remember { mutableIntStateOf(0) }
@@ -108,7 +108,7 @@ fun Welcome(settings: Settings, gemini: GeminiLive, onDone: () -> Unit) {
                             }
                         }
                         if (step < steps.lastIndex) {
-                            TextButton(onClick = onDone) { Text("Skip setup", color = Muted, fontSize = 15.sp) }
+                            TextButton(onClick = onDone) { Text("Passer la configuration", color = Muted, fontSize = 15.sp) }
                         }
                     }
 
@@ -134,7 +134,7 @@ fun Welcome(settings: Settings, gemini: GeminiLive, onDone: () -> Unit) {
                                         value = settings.companionName,
                                         onValueChange = { settings.companionName = it },
                                         singleLine = true,
-                                        label = { Text("Name") },
+                                        label = { Text("Nom") },
                                         modifier = Modifier.fillMaxWidth()
                                     )
                                     VoicePicker(settings, gemini)
@@ -143,21 +143,21 @@ fun Welcome(settings: Settings, gemini: GeminiLive, onDone: () -> Unit) {
                                     value = settings.userName,
                                     onValueChange = { settings.userName = it },
                                     singleLine = true,
-                                    label = { Text("Your name") },
+                                    label = { Text("Ton nom") },
                                     modifier = Modifier.fillMaxWidth()
                                 )
                                 4 -> {
                                     ApplianceSettings(settings)
                                     Text(
-                                        "Tip: turn on your phone's battery protection (Samsung: \"Protect " +
-                                            "battery\") so it stays healthy while plugged in all day.",
+                                        "Conseil : active la protection de batterie de ton téléphone (Samsung : \"Protection " +
+                                            "de la batterie\") pour qu'il reste en bon état tout en étant branché toute la journée.",
                                         color = Muted, fontSize = 14.sp
                                     )
                                 }
                                 5 -> if (!gemini.hasKey()) {
                                     Text(
-                                        "No key yet, so I can't talk. Add one any time: press and hold " +
-                                            "my eyes → Conversation.",
+                                        "Pas encore de clé, donc je ne peux pas parler. Ajoute-la à tout moment : reste appuyé " +
+                                            "sur mes yeux → Conversation.",
                                         color = Accent, fontSize = 15.sp
                                     )
                                 }
@@ -169,13 +169,13 @@ fun Welcome(settings: Settings, gemini: GeminiLive, onDone: () -> Unit) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         if (step > 0) {
                             Text(
-                                "Back", color = Muted, fontSize = 16.sp,
+                                "Retour", color = Muted, fontSize = 16.sp,
                                 modifier = Modifier.clip(CircleShape).clickable { step-- }.padding(horizontal = 16.dp, vertical = 12.dp)
                             )
                         }
                         Spacer(Modifier.weight(1f))
                         val label = when {
-                            step == 1 && !gemini.hasKey() -> "Later"
+                            step == 1 && !gemini.hasKey() -> "Plus tard"
                             else -> steps[step].next
                         }
                         Button(

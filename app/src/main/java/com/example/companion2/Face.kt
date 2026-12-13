@@ -347,7 +347,7 @@ fun Face(
             val countdownColor = when {
                 soonest == null -> null
                 soonest.second == FOCUS_LABEL -> STATE_VIOLET
-                soonest.second.contains("timer", ignoreCase = true) -> STATE_GREEN
+                soonest.second.contains("timer", ignoreCase = true) || soonest.second.contains("minut", ignoreCase = true) -> STATE_GREEN
                 else -> STATE_AMBER
             }
             val wanted = when {
@@ -359,11 +359,11 @@ fun Face(
             if (wanted != null) stateColor = wanted
             stateStrength += ((if (wanted != null) 1f else 0f) - stateStrength) * 0.08f
             val newStatus = when (mood) {
-                Mood.ASLEEP -> if (isPrivate()) "••  wake   ·   camera and microphone off" else "••  wake"
-                Mood.DOZING -> "•  wake"
+                Mood.ASLEEP -> if (isPrivate()) "••  réveiller   ·   caméra et micro coupés" else "••  réveiller"
+                Mood.DOZING -> "•  réveiller"
                 Mood.IDLE -> when {
-                    isOffline() -> "Offline · no internet"
-                    isWarm() -> "too warm · resting"
+                    isOffline() -> "Hors ligne · pas d'internet"
+                    isWarm() -> "trop chaud · repos"
                     else -> gemini.status
                 }
                 else -> gemini.status
@@ -927,9 +927,9 @@ private fun splitHints(status: String): Pair<List<Pair<String, String>>, String>
     val tidy = { rest: String -> rest.trim().trim('·').trim() }
     return when {
         status.contains(TAP_HINT) ->
-            listOf("•" to "talk", "••" to "sleep", "—" to "settings") to tidy(status.replace(TAP_HINT, ""))
-        status.startsWith("••  wake") -> listOf("••" to "wake") to tidy(status.removePrefix("••  wake"))
-        status.startsWith("•  wake") -> listOf("•" to "wake") to tidy(status.removePrefix("•  wake"))
+            listOf("•" to "parler", "••" to "veille", "—" to "réglages") to tidy(status.replace(TAP_HINT, ""))
+        status.startsWith("••  réveiller") -> listOf("••" to "réveiller") to tidy(status.removePrefix("••  réveiller"))
+        status.startsWith("•  réveiller") -> listOf("•" to "réveiller") to tidy(status.removePrefix("•  réveiller"))
         else -> emptyList<Pair<String, String>>() to status
     }
 }
