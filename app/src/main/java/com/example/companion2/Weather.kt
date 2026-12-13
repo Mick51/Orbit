@@ -102,7 +102,9 @@ class Weather(private val settings: Settings) {
         }
         // Demandé la même chose à nouveau en moins d'une demi-minute (ou appelé deux fois) : ne pas le dire deux fois
         val now = System.currentTimeMillis()
-        val asked = wanted.trim().lowercase().let { if (it == "today" || it.isEmpty()) "now" else it }
+        val asked = wanted.trim().lowercase().let {
+            if (it in listOf("today", "aujourd'hui", "aujourdhui") || it.isEmpty()) "now" else it
+        }
         if (asked == lastAsked && now - lastAskedAt < 30_000) {
             return "Tu viens juste de le lui dire. Ne le répète pas ; ne dis plus rien sur la météo."
         }
@@ -146,22 +148,32 @@ class Weather(private val settings: Settings) {
         val text = StringBuilder("Météo à ${settings.weatherTown}, températures en $unit. ")
 
         // Quel jour a été demandé (null = maintenant et les 24 heures suivantes, ou la semaine)
+        val frenchDays = mapOf(
+            "lundi" to java.time.DayOfWeek.MONDAY,
+            "mardi" to java.time.DayOfWeek.TUESDAY,
+            "mercredi" to java.time.DayOfWeek.WEDNESDAY,
+            "jeudi" to java.time.DayOfWeek.THURSDAY,
+            "vendredi" to java.time.DayOfWeek.FRIDAY,
+            "samedi" to java.time.DayOfWeek.SATURDAY,
+            "dimanche" to java.time.DayOfWeek.SUNDAY
+        )
         val day: LocalDate? = when (asked) {
-            "now", "week" -> null
-            "tomorrow" -> today.plusDays(1)
-            "weekend", "this weekend" -> (0L..6L).map { today.plusDays(it) }.first { it.dayOfWeek == java.time.DayOfWeek.SATURDAY }
+            "now", "maintenant", "aujourd'hui", "week", "semaine", "cette semaine" -> null
+            "tomorrow", "demain" -> today.plusDays(1)
+            "weekend", "this weekend", "week-end", "ce week-end" ->
+                (0L..6L).map { today.plusDays(it) }.first { it.dayOfWeek == java.time.DayOfWeek.SATURDAY }
             else -> runCatching { LocalDate.parse(asked) }.getOrNull()
-                ?: java.time.DayOfWeek.values().firstOrNull { it.name.lowercase() == asked }?.let { weekday ->
+                ?: (frenchDays[asked] ?: java.time.DayOfWeek.values().firstOrNull { it.name.lowercase() == asked })?.let { weekday ->
                     (0L..6L).map { today.plusDays(it) }.first { it.dayOfWeek == weekday }
                 }
-        }?.takeIf { it != today }  // « vendredi » un vendredi = aujourd'hui
+        }?.takeIf { it != today }
         val index = if (day == null) 0 else (0 until days.length()).firstOrNull { days.getString(it) == day.toString() }
         if (index == null) {
             return "Les prévisions ne vont que jusqu'à 7 jours à l'avance, tu ne peux donc pas lui parler de ce jour-là. Dis-le brièvement."
         }
 
         when {
-            asked == "week" -> {
+            asked in listOf("week", "semaine", "cette semaine") -> {
                 text.append("Maintenant : ${temp(current.optDouble("temperature_2m"))}, ${describe(kindOf(current.optInt("weather_code")), current.optInt("is_day", 1) == 1).lowercase()}. Prochains jours : ")
                 for (i in 0 until days.length()) {
                     text.append(

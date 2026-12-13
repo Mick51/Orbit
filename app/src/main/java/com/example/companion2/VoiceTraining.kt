@@ -87,15 +87,14 @@ class VoiceTraining(private val folder: File) {
         val maxScore = scores.maxOrNull() ?: 0f
         result = when {
             threshold >= STANDARD_EAR_THRESHOLD ->
-                "It already knows your voice well: it caught all $after of ${scores.size}. No change needed."
+                "Il connaît déjà bien ta voix : il a capté $after essais sur ${scores.size}. Aucun changement nécessaire."
             after > before ->
-                "Before: it would have caught $before of ${scores.size}. Now: $after of ${scores.size}."
-            else -> "It caught $after of ${scores.size}. Your setting is now as sensitive as is safe."
+                "Avant : il aurait capté $before essais sur ${scores.size}. Maintenant : $after sur ${scores.size}."
+            else -> "Il a capté $after essais sur ${scores.size}. Le réglage est maintenant aussi sensible que possible."
         } + if (lowCount >= 7 || maxScore < 0.15f) {
-            " L'accent français avec le modèle ONNX anglophone donne des scores faibles. L'accent français fonctionne mieux en désactivant « Oreille rapide » dans les paramètres (ce qui bascule automatiquement sur le modèle vocal français Vosk)."
+            " L'accent français avec le modèle rapide donne des scores faibles : désactive « Oreille rapide pour son nom » dans les réglages pour basculer sur le modèle vocal français Vosk."
         } else if (lowCount >= 3) {
-            " Some of your takes still scored low: try saying it a little more slowly and clearly, " +
-                "or use \"Orbit\", which it recognizes best."
+            " Certains de tes essais ont obtenu un score faible : essaie de prononcer son nom un peu plus lentement et distinctement, ou utilise « Orbit »."
         } else ""
         done = true
     }

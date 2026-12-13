@@ -24,7 +24,8 @@ class StartupOrderTest {
     // A helper's own text: from its declaration to its closing brace (or its one expression)
     private fun helper(name: String): String? {
         val at = source.indexOf("private fun $name(").takeIf { it >= 0 } ?: return null
-        val close = source.indexOf("\n    }\n", at).let { if (it < 0) source.length else it }
+        val closeIdx = source.indexOf("\n    }", at)
+        val close = if (closeIdx >= 0) closeIdx + 6 else source.length
         val blank = source.indexOf("\n\n", at).let { if (it < 0) source.length else it }
         val firstLine = source.substring(at, source.indexOf('\n', at))
         return source.substring(at, if (firstLine.trimEnd().endsWith("=")) blank else close)

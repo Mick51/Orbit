@@ -47,7 +47,7 @@ class VoiceDirection {
                 listen()
             } catch (e: Exception) {
                 Log.w("Orbit", "Voice direction failed", e)
-                status = "Couldn't record: ${e.message}"
+                status = "Impossible d'enregistrer : ${e.message}"
             }
             running = false
             onStop?.invoke()
@@ -84,11 +84,11 @@ class VoiceDirection {
             r?.release()
         }
         if (recorder == null) {
-            status = "This phone won't record in stereo"
+            status = "Ce téléphone n'enregistre pas en stéréo"
             stereo = false
             return
         }
-        status = "Listening (stereo, $used)…"
+        status = "Écoute (stéréo, $used)…"
         val samples = ShortArray(chunk * 2)
         val n = 8192  // FFT size (100 ms padded)
         val left = DoubleArray(n)

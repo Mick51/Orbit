@@ -347,7 +347,7 @@ fun Face(
             val countdownColor = when {
                 soonest == null -> null
                 soonest.second == FOCUS_LABEL -> STATE_VIOLET
-                soonest.second.contains("timer", ignoreCase = true) || soonest.second.contains("minut", ignoreCase = true) -> STATE_GREEN
+                (soonest.second.contains("timer", ignoreCase = true) || soonest.second.contains("minut", ignoreCase = true)) -> STATE_GREEN
                 else -> STATE_AMBER
             }
             val wanted = when {

@@ -6,6 +6,8 @@ import android.media.AudioTrack
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.Executors
 import kotlin.math.PI
 import kotlin.math.exp
 import kotlin.math.min
@@ -44,7 +46,10 @@ class Sounds(private val settings: Settings) {
     private val rate = 44100
     private val handler = Handler(Looper.getMainLooper())
     private val random = java.util.Random(7)
-    private val clips: Map<Sound, ShortArray> = Sound.entries.associateWith { make(it) }
+    private val clips = ConcurrentHashMap<Sound, ShortArray>()
+    private val loader = Executors.newSingleThreadExecutor()
+    private val activeTracks = ConcurrentHashMap.newKeySet<AudioTrack>()
+
     // After a "shh": only reminders and timers make a sound until then (ms)
     @Volatile var hushedUntil = 0L
 
@@ -55,6 +60,17 @@ class Sounds(private val settings: Settings) {
     @Volatile var lastPlayedAt = 0L
         private set
 
+    init {
+        loader.execute {
+            clips.computeIfAbsent(Sound.WHOOSH) { make(it) }
+            loader.execute {
+                for (s in Sound.entries) {
+                    if (s != Sound.WHOOSH) clips.computeIfAbsent(s) { make(it) }
+                }
+            }
+        }
+    }
+
     // Partials (frequency ratio to strength): glass is pure and bright; bell is a little metallic
     private val glass get() = listOf(1f to 1f, 2f to 0.2f, 3f to 0.06f)
     private val bell get() = listOf(1f to 1f, 2f to 0.35f, 2.76f to 0.25f, 5.4f to 0.08f)
@@ -63,13 +79,25 @@ class Sounds(private val settings: Settings) {
     fun play(sound: Sound, volume: Float = 1f) {
         if (!settings.soundsOn) return
         if (System.currentTimeMillis() < hushedUntil && sound != Sound.CHIME && sound != Sound.TIMER) return
-        val data = clips[sound] ?: return
+        val ready = clips[sound]
+        if (ready != null) {
+            playData(ready, volume)
+        } else {
+            loader.execute {
+                val computed = clips.computeIfAbsent(sound) { make(it) }
+                playData(computed, volume)
+            }
+        }
+    }
+
+    private fun playData(data: ShortArray, volume: Float) {
+        if (!settings.soundsOn) return
         lastPlayedAt = System.currentTimeMillis() + data.size * 1000L / rate
         try {
             val track = AudioTrack.Builder()
                 .setAudioAttributes(
                     AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+                        .setUsage(AudioAttributes.USAGE_MEDIA)
                         .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                         .build()
                 )
@@ -83,10 +111,21 @@ class Sounds(private val settings: Settings) {
                 .setTransferMode(AudioTrack.MODE_STATIC)
                 .setBufferSizeInBytes(data.size * 2)
                 .build()
+            if (track.state != AudioTrack.STATE_INITIALIZED) {
+                track.release()
+                return
+            }
             track.write(data, 0, data.size)
             track.setVolume((settings.soundVolume * volume).coerceIn(0f, 1f))
+            activeTracks.add(track)
             track.play()
-            handler.postDelayed({ track.release() }, data.size * 1000L / rate + 300)
+            handler.postDelayed({
+                activeTracks.remove(track)
+                runCatching {
+                    if (track.playState == AudioTrack.PLAYSTATE_PLAYING) track.stop()
+                    track.release()
+                }
+            }, data.size * 1000L / rate + 300)
         } catch (e: Exception) {
             Log.w("Orbit", "Couldn't play a sound", e)
         }

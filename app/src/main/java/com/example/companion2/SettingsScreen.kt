@@ -128,11 +128,11 @@ val SettingsColors = darkColorScheme(
 private class Section(val name: String, val about: String)
 
 private val SECTIONS = listOf(
-    Section("Orbit", "Its name, voice and personality, and how lively it is."),
-    Section("Eyes", "How Orbit looks. Your changes show live."),
-    Section("Music", "Just ask. Tap Orbit, hold up a hand or cover its eyes to stop."),
-    Section("Privacy", "What it sees and what it remembers."),
-    Section("Device", "Your key, starting by itself, the neck, and phone care.")
+    Section("Orbit", "Son nom, sa voix et sa personnalité, et sa vivacité."),
+    Section("Yeux", "L'apparence d'Orbit. Tes changements s'affichent en direct."),
+    Section("Musique", "Il suffit de demander. Touche Orbit, lève la main ou couvre ses yeux pour arrêter."),
+    Section("Confidentialité", "Ce qu'il voit et ce qu'il retient."),
+    Section("Appareil", "Ta clé, le démarrage auto, le cou et l'entretien du téléphone.")
 )
 
 @Composable
@@ -182,7 +182,7 @@ fun SettingsScreen(
                     }
                     Crossfade(targetState = tab, animationSpec = tween(180), label = "section") { shown ->
                         val name = SECTIONS[shown].name
-                        if (name == "Eyes") {
+                        if (name == "Yeux") {
                             // Eyes: live preview on the left, options scrolling on the right
                             Row(Modifier.fillMaxSize().padding(top = 12.dp)) {
                                 EyePreview(
@@ -197,8 +197,8 @@ fun SettingsScreen(
                             SettingsPage(Modifier.fillMaxSize()) {
                                 when (name) {
                                     "Orbit" -> OrbitPage(settings, mic, gemini, wake, life, sounds, weather, gestures, onHatch, onTryMove)
-                                    "Music" -> MusicPage(settings, player)
-                                    "Privacy" -> PrivacyPage(settings, people, calendar)
+                                    "Musique" -> MusicPage(settings, player)
+                                    "Confidentialité" -> PrivacyPage(settings, people, calendar)
                                     else -> DevicePage(settings, gemini, heat, neck, desk, player, onFindScreen)
                                 }
                             }
@@ -263,7 +263,7 @@ private fun BackButton(onClick: () -> Unit) {
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
-        Text("Back", fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = Ink)
+        Text("Retour", fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = Ink)
     }
 }
 
@@ -281,7 +281,7 @@ private fun SectionIcon(name: String, color: Color) {
                     moveTo(w * 0.3f, h * 0.72f); lineTo(w * 0.24f, h * 0.92f); lineTo(w * 0.5f, h * 0.72f)
                 }, color, style = line)
             }
-            "Eyes" -> {  // Orbit's two eyes
+            "Yeux" -> {  // Orbit's two eyes
                 drawCircle(color, w * 0.19f, Offset(w * 0.28f, h * 0.5f), style = line)
                 drawCircle(color, w * 0.19f, Offset(w * 0.72f, h * 0.5f), style = line)
             }
@@ -291,7 +291,7 @@ private fun SectionIcon(name: String, color: Color) {
                     drawLine(color, Offset(x, h * (0.5f - 0.38f * tall)), Offset(x, h * (0.5f + 0.38f * tall)), line.width, StrokeCap.Round)
                 }
             }
-            "Music" -> {  // a music note
+            "Musique" -> {  // a music note
                 drawCircle(color, w * 0.15f, Offset(w * 0.32f, h * 0.74f), style = line)
                 drawLine(color, Offset(w * 0.47f, h * 0.74f), Offset(w * 0.47f, h * 0.14f), line.width, StrokeCap.Round)
                 drawPath(Path().apply {
@@ -299,7 +299,7 @@ private fun SectionIcon(name: String, color: Color) {
                     cubicTo(w * 0.55f, h * 0.22f, w * 0.7f, h * 0.3f, w * 0.8f, h * 0.32f)
                 }, color, style = line)
             }
-            "Privacy" -> {  // a padlock
+            "Confidentialité" -> {  // a padlock
                 drawRoundRect(color, Offset(w * 0.2f, h * 0.44f), Size(w * 0.6f, h * 0.44f), CornerRadius(w * 0.08f), style = line)
                 drawArc(color, 180f, 180f, false, Offset(w * 0.32f, h * 0.12f), Size(w * 0.36f, h * 0.5f), style = line)
             }
@@ -311,7 +311,7 @@ private fun SectionIcon(name: String, color: Color) {
                     close()
                 }, color, style = line)
             }
-            "Device" -> {  // a phone on its side, like Orbit's
+            "Appareil" -> {  // a phone on its side, like Orbit's
                 drawRoundRect(color, Offset(w * 0.06f, h * 0.24f), Size(w * 0.88f, h * 0.52f), CornerRadius(w * 0.1f), style = line)
                 drawCircle(color, w * 0.08f, Offset(w * 0.38f, h * 0.5f), style = line)
                 drawCircle(color, w * 0.08f, Offset(w * 0.62f, h * 0.5f), style = line)
@@ -483,7 +483,7 @@ fun VoicePicker(settings: Settings, gemini: GeminiLive) {
     }
     when {
         problem.isNotEmpty() -> Text(problem, color = Accent, fontSize = 14.sp)
-        loading != null -> Text("Getting $loading's voice (the first time takes a few seconds)…", color = Muted, fontSize = 14.sp)
+        loading != null -> Text("Téléchargement de la voix de $loading (la première fois prend quelques secondes)…", color = Muted, fontSize = 14.sp)
     }
 }
 
@@ -495,23 +495,23 @@ fun KeySetup(settings: Settings, gemini: GeminiLive) {
     var showKey by remember { mutableStateOf(false) }
     var testResult by remember { mutableStateOf("") }
     if (!gemini.hasKey()) {
-        Text("Add a key to start talking.", color = Accent, fontSize = 16.sp)
+        Text("Ajoute une clé pour commencer à parler.", color = Accent, fontSize = 16.sp)
     }
     Row(verticalAlignment = Alignment.CenterVertically) {
         OutlinedTextField(
             value = settings.apiKey,
             onValueChange = { settings.apiKey = it.trim() },
             singleLine = true,
-            placeholder = { Text("Paste your key here (it starts with AIza)") },
+            placeholder = { Text("Colle ta clé ici (elle commence par AIza)") },
             visualTransformation =
                 if (showKey) VisualTransformation.None else PasswordVisualTransformation(),
             modifier = Modifier.weight(1f)
         )
-        TextButton(onClick = { showKey = !showKey }) { Text(if (showKey) "Hide" else "Show") }
+        TextButton(onClick = { showKey = !showKey }) { Text(if (showKey) "Masquer" else "Afficher") }
     }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         OutlinedButton(onClick = { links.openUri("https://aistudio.google.com/apikey") }) {
-            Text("Get a free key")
+            Text("Obtenir une clé gratuite")
         }
         OutlinedButton(onClick = {
             val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
@@ -520,20 +520,20 @@ fun KeySetup(settings: Settings, gemini: GeminiLive) {
                 settings.apiKey = pasted
                 testResult = ""
             }
-        }) { Text("Paste") }
+        }) { Text("Coller") }
         Button(
             onClick = {
-                testResult = "Testing…"
+                testResult = "Test en cours…"
                 testKey(settings.apiKey.ifBlank { BuildConfig.GEMINI_API_KEY }) { testResult = it }
             },
             enabled = gemini.hasKey()
-        ) { Text("Test") }
+        ) { Text("Tester") }
         Text(testResult, color = if (testResult.startsWith("✓")) Accent else Color.Gray)
     }
     if (settings.apiKey.isBlank() && gemini.hasKey()) {
         Text(
-            "No key entered, so this test build is using your key from local.properties. " +
-                "Published versions won't have it.",
+            "Aucune clé saisie, cette version de test utilise donc ta clé de local.properties. " +
+                "Les versions publiées ne l'auront pas.",
             color = Muted
         )
     }
@@ -577,31 +577,31 @@ fun SwitchSetting(title: String, help: String, checked: Boolean, onChange: (Bool
 fun EyeSettings(settings: Settings) {
     val context = LocalContext.current
     var shareResult by remember { mutableStateOf("") }
-    SettingTitle("Style", "How the eyes look. The preview shows your changes live.")
+    SettingTitle("Style", "L'apparence des yeux. L'aperçu montre tes changements en direct.")
     ChoiceRow {
-        Choice("Holographic", settings.holographic) { settings.holographic = true }
-        Choice("Classic", !settings.holographic) { settings.holographic = false }
-        TextButton(onClick = { settings.resetEyeLook() }) { Text("Reset all") }
+        Choice("Holographique", settings.holographic) { settings.holographic = true }
+        Choice("Classique", !settings.holographic) { settings.holographic = false }
+        TextButton(onClick = { settings.resetEyeLook() }) { Text("Tout réinitialiser") }
     }
     // Share a look with other Orbit owners (or try theirs): it's just a line of text
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         OutlinedButton(onClick = {
             val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
             clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Orbit eyes", settings.eyeLookCode()))
-            shareResult = "Copied! Paste it anywhere to share your look."
-        }) { Text("Copy my look") }
+            shareResult = "Copié ! Colle-le n'importe où pour partager ton apparence."
+        }) { Text("Copier mon apparence") }
         OutlinedButton(onClick = {
             val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
             val pasted = clipboard.primaryClip?.getItemAt(0)?.text?.toString().orEmpty()
-            shareResult = if (settings.applyEyeLookCode(pasted)) "✓ New look applied" else
-                "That isn't an Orbit look (it starts with ORBIT-EYES:)"
-        }) { Text("Paste a look") }
+            shareResult = if (settings.applyEyeLookCode(pasted)) "✓ Nouvelle apparence appliquée" else
+                "Ce n'est pas une apparence Orbit (elle commence par ORBIT-EYES:)"
+        }) { Text("Coller une apparence") }
     }
     if (shareResult.isNotEmpty()) Text(shareResult, color = Accent, fontSize = 14.sp)
 
-    SettingTitle("Eye size", "")
+    SettingTitle("Taille des yeux", "")
     Slider(value = settings.eyeSize, onValueChange = { settings.eyeSize = it }, valueRange = 0.6f..1.3f)
-    SettingTitle("Ring thickness", "")
+    SettingTitle("Épaisseur de l'anneau", "")
     Slider(
         value = settings.ringThickness,
         onValueChange = { settings.ringThickness = it },
@@ -609,13 +609,13 @@ fun EyeSettings(settings: Settings) {
     )
 
     SwitchSetting(
-        "Scan lines", "Very fine lines like an old CRT screen. You'll mostly notice them up close.",
+        "Lignes de balayage", "Des lignes très fines comme un vieil écran cathodique. Tu les remarqueras surtout de près.",
         settings.scanLines
     ) { settings.scanLines = it }
     if (settings.scanLines) {
         SettingTitle(
-            "Number of lines: ${settings.scanCount.toInt()}",
-            "How many lines from the top of the screen to the bottom. Fewer lines are bigger."
+            "Nombre de lignes : ${settings.scanCount.toInt()}",
+            "Combien de lignes du haut au bas de l'écran. Moins de lignes signifie qu'elles sont plus grosses."
         )
         Slider(
             value = settings.scanCount,
@@ -623,9 +623,9 @@ fun EyeSettings(settings: Settings) {
             valueRange = 30f..400f
         )
         SettingTitle(
-            "Line thickness",
-            "How fat the dark lines are compared to the glow between them. " +
-                "On big lines, the glow gets rounded edges."
+            "Épaisseur des lignes",
+            "L'épaisseur des lignes sombres par rapport à la lueur entre elles. " +
+                "Sur les grosses lignes, la lueur a des bords arrondis."
         )
         Slider(
             value = settings.scanThickness,
@@ -637,21 +637,21 @@ fun EyeSettings(settings: Settings) {
     if (!settings.holographic) return
 
     SwitchSetting(
-        "Color fringes", "Cyan and magenta edges that drift around the ring.",
+        "Franges de couleur", "Des bords cyan et magenta qui dérivent autour de l'anneau.",
         settings.fringes
     ) { settings.fringes = it }
     if (settings.fringes) {
-        SettingTitle("Fringe spread", "How far the colors sit from the white ring.")
+        SettingTitle("Dispersion des franges", "À quelle distance les couleurs se trouvent de l'anneau blanc.")
         Slider(value = settings.fringeSize, onValueChange = { settings.fringeSize = it }, valueRange = 0.2f..3f)
-        SettingTitle("Fringe movement", "How fast the colors drift. All the way left stops them.")
+        SettingTitle("Mouvement des franges", "À quelle vitesse les couleurs dérivent. Tout à gauche les arrête.")
         Slider(value = settings.fringeSpeed, onValueChange = { settings.fringeSpeed = it }, valueRange = 0f..3f)
     }
 
-    SwitchSetting("Trail", "Faint colored ghosts left behind when the eyes move.", settings.trail) {
+    SwitchSetting("Traînée", "De légers fantômes colorés laissés derrière quand les yeux bougent.", settings.trail) {
         settings.trail = it
     }
     if (settings.trail) {
-        SettingTitle("Trail length", "")
+        SettingTitle("Longueur de la traînée", "")
         Slider(
             value = settings.trailLength,
             onValueChange = { settings.trailLength = it },
@@ -659,16 +659,16 @@ fun EyeSettings(settings: Settings) {
         )
     }
 
-    SettingTitle("Glow", "Soft halo around the ring. All the way left turns it off.")
+    SettingTitle("Lueur", "Doux halo autour de l'anneau. Tout à gauche le désactive.")
     Slider(value = settings.glow, onValueChange = { settings.glow = it }, valueRange = 0f..3f)
 
-    SettingTitle("Rainbow sheen", "Pastel shimmer over the white. All the way left turns it off.")
+    SettingTitle("Reflet arc-en-ciel", "Miroitement pastel sur le blanc. Tout à gauche le désactive.")
     Slider(value = settings.sheen, onValueChange = { settings.sheen = it }, valueRange = 0f..1.6f)
 
-    SwitchSetting("Bright edges", "Thin bright lines along the ring's edges.", settings.edges) {
+    SwitchSetting("Bords lumineux", "De fines lignes brillantes le long des bords de l'anneau.", settings.edges) {
         settings.edges = it
     }
-    SwitchSetting("Glint", "A small light gliding around the rim.", settings.glint) {
+    SwitchSetting("Éclat", "Une petite lumière glissant autour du bord.", settings.glint) {
         settings.glint = it
     }
 }
@@ -784,9 +784,9 @@ fun ApplianceSettings(settings: Settings) {
     }
 
     SwitchSetting(
-        "Start when the phone turns on",
-        "Orbit opens by itself after the phone restarts. Android only allows this with " +
-            "\"Display over other apps\", so it asks for that; it's used for nothing else.",
+        "Démarrer au démarrage du téléphone",
+        "Orbit s'ouvre tout seul après le redémarrage du téléphone. Android ne l'autorise qu'avec " +
+            "\"Superposition aux autres applications\", donc il le demande ; ça ne sert à rien d'autre.",
         settings.autoStart
     ) { on ->
         settings.autoStart = on
@@ -795,18 +795,18 @@ fun ApplianceSettings(settings: Settings) {
     if (settings.autoStart && !canOpenItself) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                "Allow \"Display over other apps\" for Orbit, or it can't open by itself.",
+                "Autorise la \"Superposition aux autres applications\" pour Orbit, sinon il ne peut pas s'ouvrir tout seul.",
                 color = Accent, fontSize = 14.sp, modifier = Modifier.weight(1f)
             )
-            OutlinedButton(onClick = { askToOpenItself() }) { Text("Allow") }
+            OutlinedButton(onClick = { askToOpenItself() }) { Text("Autoriser") }
         }
     }
 
     SwitchSetting(
-        "Lock to Orbit",
-        "Keeps Orbit on screen, so Home and Back can't leave it by accident (Android's " +
-            "\"pin app\"). To leave, hold Back and Recents together, or follow Android's tip. " +
-            "Samsung: first turn on Settings → Security and privacy → More security settings → Pin app.",
+        "Verrouiller sur Orbit",
+        "Garde Orbit à l'écran, pour que les boutons Accueil et Retour ne le quittent pas par accident (\"Épingler l'application\" d'Android). " +
+            "Pour quitter, maintiens Retour et Récent ensemble, ou suis l'astuce d'Android. " +
+            "Samsung : active d'abord Paramètres → Sécurité et confidentialité → Autres paramètres de sécurité → Épingler l'application.",
         settings.pinned
     ) { on ->
         settings.pinned = on
@@ -818,8 +818,8 @@ fun ApplianceSettings(settings: Settings) {
     }
 
     SwitchSetting(
-        "Come back after a problem",
-        "If Orbit ever crashes, it reopens by itself (unless it crashes again within a minute).",
+        "Revenir après un problème",
+        "Si Orbit plante, il se rouvre tout seul (à moins qu'il ne plante à nouveau dans la minute).",
         settings.comeBack
     ) { settings.comeBack = it }
 }
@@ -854,16 +854,15 @@ fun NeckSettings(settings: Settings, neck: Neck, gemini: GeminiLive, onFindScree
             neck.link.start()
         } else {
             settings.neckOn = false
-            status = "Bluetooth permission wasn't allowed, so the neck can't connect"
+            status = "L'autorisation Bluetooth n'a pas été accordée, le cou ne peut donc pas se connecter"
         }
     }
 
     SwitchSetting(
-        "Neck",
-        "Orbit can sit on a pan/tilt neck (two servos and an ESP32 board) that turns its head " +
-            "toward you and acts out its moods. Turn this on once the neck is powered; the phone " +
-            "finds it over Bluetooth by itself, no pairing needed. Even with this off, the moves " +
-            "are worked out and shown below.",
+        "Cou",
+        "Orbit peut reposer sur un cou pan/tilt (deux servos et une carte ESP32) qui tourne sa tête vers toi " +
+            "et exprime ses humeurs. Active ceci une fois le cou allumé ; le téléphone le trouve via Bluetooth tout seul, " +
+            "pas besoin d'appairage. Même avec ceci désactivé, les mouvements sont calculés et affichés ci-dessous.",
         settings.neckOn
     ) { on ->
         settings.neckOn = on
@@ -877,14 +876,14 @@ fun NeckSettings(settings: Settings, neck: Neck, gemini: GeminiLive, onFindScree
     }
     Text(status, color = Accent, fontSize = 16.sp)
     if (settings.neckOn) {
-        OutlinedButton(onClick = { neck.link.forget() }) { Text("Find the neck again") }
+        OutlinedButton(onClick = { neck.link.forget() }) { Text("Rechercher le cou à nouveau") }
         NeckUpdate(neck.link)
     }
     VoiceDirectionTest(neck.voice, settings)
 
     SettingTitle(
-        "What the head is doing",
-        "The dot is where it's pointing; the cross is straight ahead. Try the moves below."
+        "Ce que fait la tête",
+        "Le point est là où elle pointe ; la croix est droit devant. Essaie les mouvements ci-dessous."
     )
     Row(verticalAlignment = Alignment.CenterVertically) {
         Canvas(Modifier.width(240.dp).height(120.dp).background(Color.Black)) {
@@ -904,9 +903,9 @@ fun NeckSettings(settings: Settings, neck: Neck, gemini: GeminiLive, onFindScree
         }
         Spacer(Modifier.width(24.dp))
         Column {
-            Text("Turn: ${pan.roundToInt()}°", color = Color.White, fontSize = 18.sp)
+            Text("Rotation : ${pan.roundToInt()}°", color = Color.White, fontSize = 18.sp)
             Text(
-                "Tilt: ${(-tilt).roundToInt()}° ${if (tilt > 0.5f) "(down)" else if (tilt < -0.5f) "(up)" else ""}",
+                "Inclinaison : ${(-tilt).roundToInt()}° ${if (tilt > 0.5f) "(bas)" else if (tilt < -0.5f) "(haut)" else ""}",
                 color = Color.White,
                 fontSize = 18.sp
             )
@@ -917,53 +916,53 @@ fun NeckSettings(settings: Settings, neck: Neck, gemini: GeminiLive, onFindScree
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         for ((label, move) in listOf(
-            "Nod" to "nod", "Shake head" to "shake_head", "Happy" to "happy",
-            "Sad" to "sad", "Curious" to "curious", "Look away" to "look_away"
+            "Hochement" to "nod", "Secouer la tête" to "shake_head", "Joyeux" to "happy",
+            "Triste" to "sad", "Curieux" to "curious", "Regarder ailleurs" to "look_away"
         )) {
             OutlinedButton(onClick = { gemini.showExpression(move) }) { Text(label) }
         }
     }
     SettingTitle(
-        "How closely it watches you",
-        "Like a dog: when you're near it keeps your face centred, with small smooth moves; across " +
-            "the room it keeps a looser eye on you. Closely re-centres at the smallest move."
+        "À quel point il te regarde",
+        "Comme un chien : quand tu es près, il garde ton visage centré, avec de petits mouvements fluides ; à l'autre bout " +
+            "de la pièce, il te garde à l'œil de façon plus relâchée. De près recentre au moindre mouvement."
     )
     ChoiceRow {
-        Choice("Closely", settings.watchZone < 0.08f) { settings.watchZone = 0.06f }
-        Choice("Natural", settings.watchZone in 0.08f..0.14f) { settings.watchZone = 0.10f }
-        Choice("Loosely", settings.watchZone > 0.14f) { settings.watchZone = 0.18f }
+        Choice("De près", settings.watchZone < 0.08f) { settings.watchZone = 0.06f }
+        Choice("Naturel", settings.watchZone in 0.08f..0.14f) { settings.watchZone = 0.10f }
+        Choice("De loin", settings.watchZone > 0.14f) { settings.watchZone = 0.18f }
     }
     SettingTitle(
-        "Turn speed: ${"%.1f".format(settings.neckFollow)}",
-        "How quickly the head turns when it does."
+        "Vitesse de rotation : ${"%.1f".format(settings.neckFollow)}",
+        "À quelle vitesse la tête tourne quand elle le fait."
     )
     Slider(value = settings.neckFollow, onValueChange = { settings.neckFollow = it }, valueRange = 0.3f..2f)
 
-    SettingTitle("Turn range: ±${settings.panRange.roundToInt()}°", "Furthest it turns either way.")
+    SettingTitle("Plage de rotation : ±${settings.panRange.roundToInt()}°", "Jusqu'où elle tourne de chaque côté.")
     Slider(value = settings.panRange, onValueChange = { settings.panRange = it }, valueRange = 15f..90f)
-    SettingTitle("Look up: ${settings.tiltUp.roundToInt()}°", "Furthest it tilts back.")
+    SettingTitle("Regard haut : ${settings.tiltUp.roundToInt()}°", "Jusqu'où elle s'incline vers l'arrière.")
     Slider(value = settings.tiltUp, onValueChange = { settings.tiltUp = it }, valueRange = 5f..40f)
-    SettingTitle("Look down: ${settings.tiltDown.roundToInt()}°", "Furthest it bows forward.")
+    SettingTitle("Regard bas : ${settings.tiltDown.roundToInt()}°", "Jusqu'où elle s'incline vers l'avant.")
     Slider(value = settings.tiltDown, onValueChange = { settings.tiltDown = it }, valueRange = 5f..45f)
 
     SettingTitle(
-        "Setting it up",
-        "1) Tap Hold straight ahead. 2) Move the two sliders below until the phone faces " +
-            "straight forward and level. 3) Tap Hold again to let go. If the head turns away " +
-            "from you instead of toward you, switch on Flip turn (or Flip tilt)."
+        "Configuration",
+        "1) Touche Maintenir droit devant. 2) Bouge les deux curseurs ci-dessous jusqu'à ce que le téléphone soit " +
+            "droit et à niveau. 3) Retouche Maintenir pour relâcher. Si la tête se détourne de toi au lieu de " +
+            "te faire face, active Inverser la rotation (ou Inverser l'inclinaison)."
     )
-    Choice(if (holding) "Holding straight ahead · tap to let go" else "Hold straight ahead", holding) {
+    Choice(if (holding) "Maintien droit devant · touche pour relâcher" else "Maintenir droit devant", holding) {
         holding = !holding
         neck.holdStill = holding
     }
-    SettingTitle("Straight ahead, turn servo: ${settings.panCenter.roundToInt()}°", "")
+    SettingTitle("Droit devant, servo rotation : ${settings.panCenter.roundToInt()}°", "")
     Slider(value = settings.panCenter, onValueChange = { settings.panCenter = it }, valueRange = 90f..180f)
-    SettingTitle("Straight ahead, tilt servo: ${settings.tiltCenter.roundToInt()}°", "")
+    SettingTitle("Droit devant, servo inclinaison : ${settings.tiltCenter.roundToInt()}°", "")
     Slider(value = settings.tiltCenter, onValueChange = { settings.tiltCenter = it }, valueRange = 45f..135f)
-    SwitchSetting("Flip turn", "Turn on if the head turns away from you.", settings.flipPan) {
+    SwitchSetting("Inverser la rotation", "Active si la tête se détourne de toi.", settings.flipPan) {
         settings.flipPan = it
     }
-    SwitchSetting("Flip tilt", "Turn on if the head tilts the wrong way.", settings.flipTilt) {
+    SwitchSetting("Inverser l'inclinaison", "Active si la tête s'incline dans le mauvais sens.", settings.flipTilt) {
         settings.flipTilt = it
     }
 
@@ -979,19 +978,19 @@ fun ScreenSpotSettings(settings: Settings, neck: Neck, gemini: GeminiLive, onFin
     DisposableEffect(Unit) { onDispose { neck.manualAim = null } }
 
     SettingTitle(
-        "Your screen",
-        "So Orbit can turn and look at your screen when you ask \"what do you think of this?\" " +
-            "(with its own camera; nothing to install on the computer). Tap Find my screen, or say " +
-            "\"Orby, find my screen\": it looks around by itself (about a minute), turns to the " +
-            "screen, then asks you to fine-tune it by voice (\"a bit left\", \"up\", \"perfect\"). " +
-            "It looks with the back camera (Device → Looking at your computer screen), so it can face you with the screen " +
-            "behind or beside it. If your screen sits high, let it bow further forward (Look down, " +
-            "above): tilting its face down points the back camera up."
+        "Ton écran",
+        "Pour qu'Orbit puisse se tourner et regarder ton écran quand tu demandes \"qu'est-ce que tu penses de ça ?\" " +
+            "(avec sa propre caméra ; rien à installer sur l'ordinateur). Touche Trouver mon écran, ou dis " +
+            "\"Orby, trouve mon écran\" : il regarde autour de lui tout seul (environ une minute), se tourne vers " +
+            "l'écran, puis te demande d'ajuster à la voix (\"un peu à gauche\", \"en haut\", \"parfait\"). " +
+            "Il regarde avec la caméra arrière (Appareil → Regarder l'écran de mon ordinateur), pour te faire face avec l'écran " +
+            "derrière ou à côté de lui. Si ton écran est haut, laisse-le s'incliner plus en avant (Regard bas, " +
+            "ci-dessus) : incliner son visage vers le bas pointe la caméra arrière vers le haut."
     )
-    Button(onClick = onFindScreen, enabled = settings.neckOn) { Text("Find my screen") }
+    Button(onClick = onFindScreen, enabled = settings.neckOn) { Text("Trouver mon écran") }
     Text(
-        if (settings.screenSpotSet) "Saved: turn ${settings.screenPan.toInt()}°, tilt ${(-settings.screenTilt).toInt()}°"
-        else "Not set yet",
+        if (settings.screenSpotSet) "Enregistré : rotation ${settings.screenPan.toInt()}°, inclinaison ${(-settings.screenTilt).toInt()}°"
+        else "Pas encore défini",
         color = Accent
     )
     if (!aiming) {
@@ -999,7 +998,7 @@ fun ScreenSpotSettings(settings: Settings, neck: Neck, gemini: GeminiLive, onFin
             aiming = true
             aim = settings.screenPan to settings.screenTilt
             neck.manualAim = aim
-        }) { Text("Or aim by hand") }
+        }) { Text("Ou viser manuellement") }
         return
     }
     fun nudge(dPan: Float, dTilt: Float) {
@@ -1012,11 +1011,11 @@ fun ScreenSpotSettings(settings: Settings, neck: Neck, gemini: GeminiLive, onFin
         OutlinedButton(onClick = { nudge(0f, -4f) }) { Text("▲") }
         OutlinedButton(onClick = { nudge(0f, 4f) }) { Text("▼") }
         OutlinedButton(onClick = { nudge(5f, 0f) }) { Text("▶") }
-        Text("turn ${aim.first.toInt()}°, tilt ${(-aim.second).toInt()}°", color = Color.White)
+        Text("rotation ${aim.first.toInt()}°, inclinaison ${(-aim.second).toInt()}°", color = Color.White)
     }
     Text(
-        "Screen further round than the arrows go? Raise Turn range above. If ◀ turns the " +
-            "wrong way, that's fine: just follow what the head does.",
+        "Écran plus loin que ne vont les flèches ? Augmente la Plage de rotation ci-dessus. Si ◀ tourne dans le " +
+            "mauvais sens, ce n'est pas grave : suis simplement ce que fait la tête.",
         color = Muted, fontSize = 14.sp
     )
     ChoiceRow {
@@ -1024,22 +1023,22 @@ fun ScreenSpotSettings(settings: Settings, neck: Neck, gemini: GeminiLive, onFin
             gemini.onLook?.invoke(true) { photo ->
                 view = photo?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }?.asImageBitmap()
             }
-        }) { Text("Check the view") }
+        }) { Text("Vérifier la vue") }
         Button(onClick = {
             settings.screenPan = aim.first
             settings.screenTilt = aim.second
             settings.screenSpotSet = true
             neck.manualAim = null
             aiming = false
-        }) { Text("Save") }
+        }) { Text("Enregistrer") }
         TextButton(onClick = {
             neck.manualAim = null
             aiming = false
-        }) { Text("Cancel") }
+        }) { Text("Annuler") }
     }
     view?.let {
         Image(
-            it, contentDescription = "What Orbit's camera sees",
+            it, contentDescription = "Ce que la caméra d'Orbit voit",
             modifier = Modifier.width(320.dp).height(180.dp)
         )
     }
@@ -1064,19 +1063,19 @@ fun ComputerSettings(settings: Settings, desk: DeskLink) {
     }
 
     SwitchSetting(
-        "Look at my computer screen (when I ask)",
-        "Ask \"what do you think of this?\" or \"can you help with this error?\" and $name turns " +
-            "to your screen, takes one photo and talks about it. Nothing to install on the " +
-            "computer. It never looks on its own. Needs the neck: show it where your screen is in " +
-            "Device → Neck (Your screen).",
+        "Regarder l'écran de mon ordinateur (quand je le demande)",
+        "Demande \"qu'est-ce que tu penses de ça ?\" ou \"peux-tu m'aider avec cette erreur ?\" et $name se tourne " +
+            "vers ton écran, prend une photo et en parle. Rien à installer sur l'ordinateur. " +
+            "Il ne regarde jamais de lui-même. Nécessite le cou : montre-lui où est ton écran dans " +
+            "Appareil → Cou (Ton écran).",
         settings.screenLookOn
     ) { settings.screenLookOn = it }
     if (settings.screenLookOn) {
         SwitchSetting(
-            "Use the back camera for the screen",
-            "$name faces you, so your screen is usually behind or beside it: the camera on the back " +
-                "of the phone looks at the screen, and the front one stays on you. Turn off if your " +
-                "screen is in front of $name. (Changing this means finding the screen again.)",
+            "Utiliser la caméra arrière pour l'écran",
+            "$name te fait face, donc ton écran est généralement derrière ou à côté de lui : la caméra à l'arrière " +
+                "du téléphone regarde l'écran, et celle de devant reste sur toi. Désactive si ton " +
+                "écran est devant $name. (Changer cela implique de trouver l'écran à nouveau.)",
             settings.screenBackCamera
         ) {
             settings.screenBackCamera = it
@@ -1084,28 +1083,28 @@ fun ComputerSettings(settings: Settings, desk: DeskLink) {
         }
         Text(
             when {
-                !settings.neckOn -> "Waiting for the neck (Device → Neck)."
-                !settings.screenSpotSet -> "Next: say \"Orby, find my screen\" (or Device → Neck → Find my screen)."
-                else -> "✓ Ready: it knows where your screen is."
+                !settings.neckOn -> "En attente du cou (Appareil → Cou)."
+                !settings.screenSpotSet -> "Ensuite : dis \"Orby, trouve mon écran\" (ou Appareil → Cou → Trouver mon écran)."
+                else -> "✓ Prêt : il sait où se trouve ton écran."
             },
             color = Accent
         )
     }
 
     SwitchSetting(
-        "Orbit Desk on my computer",
-        "A small free program for your computer (the desk folder on Orbit's GitHub page). It gives " +
-            "$name a real screenshot instead of a photo of your screen, and lets coding agents and " +
-            "scripts on the computer get your attention through $name. Same home network needed.",
+        "Orbit Desk sur mon ordinateur",
+        "Un petit programme gratuit pour ton ordinateur (le dossier desk sur la page GitHub d'Orbit). Il donne " +
+            "à $name une vraie capture d'écran au lieu d'une photo de ton écran, et permet aux agents de codage et " +
+            "aux scripts sur l'ordinateur d'attirer ton attention via $name. Nécessite le même réseau local.",
         settings.deskOn
     ) { settings.deskOn = it }
 
     if (settings.deskOn) {
         SettingTitle(
-            "Setting it up",
-            "1) On the computer, run Orbit Desk (the desk folder on the Orbit GitHub page has it " +
-                "and the steps). 2) Tap Find my computer. 3) Type the pairing code it shows and tap " +
-                "Pair (only once: after that the connection is encrypted). 4) Test."
+            "Configuration",
+            "1) Sur l'ordinateur, lance Orbit Desk (le dossier desk sur la page GitHub d'Orbit le contient " +
+                "avec les étapes). 2) Touche Trouver mon ordinateur. 3) Tape le code d'appairage qu'il affiche et touche " +
+                "Appairer (une seule fois : après cela, la connexion est chiffrée). 4) Tester."
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             Button(onClick = {
@@ -1115,16 +1114,16 @@ fun ComputerSettings(settings: Settings, desk: DeskLink) {
                     found = it
                     searching = false
                 }
-            }, enabled = !searching) { Text(if (searching) "Looking…" else "Find my computer") }
+            }, enabled = !searching) { Text(if (searching) "Recherche…" else "Trouver mon ordinateur") }
             if (settings.deskSecret.isNotBlank() && settings.deskName.isNotBlank()) {
-                Text("Paired: ${settings.deskName}", color = Color.White)
+                Text("Appairé : ${settings.deskName}", color = Color.White)
             }
         }
         found?.let { list ->
             if (list.isEmpty()) {
                 Text(
-                    "None found. Is Orbit Desk running, and is the phone on the same Wi-Fi? " +
-                        "You can also type the address it shows.",
+                    "Aucun trouvé. Orbit Desk est-il lancé, et le téléphone est-il sur le même Wi-Fi ? " +
+                        "Tu peux aussi taper l'adresse qu'il affiche.",
                     color = Muted
                 )
             }
@@ -1140,8 +1139,8 @@ fun ComputerSettings(settings: Settings, desk: DeskLink) {
             value = settings.deskAddress,
             onValueChange = { settings.deskAddress = it.trim() },
             singleLine = true,
-            label = { Text("Computer address") },
-            placeholder = { Text("e.g. 192.168.1.23:$DESK_PORT") },
+            label = { Text("Adresse de l'ordinateur") },
+            placeholder = { Text("ex. 192.168.1.23:$DESK_PORT") },
             modifier = Modifier.fillMaxWidth()
         )
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1149,138 +1148,137 @@ fun ComputerSettings(settings: Settings, desk: DeskLink) {
                 value = code,
                 onValueChange = { code = it.filter { c -> c.isDigit() }.take(6) },
                 singleLine = true,
-                label = { Text("Pairing code") },
+                label = { Text("Code d'appairage") },
                 modifier = Modifier.weight(1f)
             )
             Spacer(Modifier.width(8.dp))
             Button(onClick = {
-                testResult = "Pairing…"
+                testResult = "Appairage…"
                 desk.pair(code) {
                     testResult = it
                     if (it.startsWith("✓")) code = ""
                 }
-            }, enabled = settings.deskAddress.isNotBlank() && code.length == 6) { Text("Pair") }
+            }, enabled = settings.deskAddress.isNotBlank() && code.length == 6) { Text("Appairer") }
             if (settings.deskSecret.isNotBlank()) {
                 Spacer(Modifier.width(8.dp))
                 OutlinedButton(onClick = {
-                    testResult = "Testing…"
+                    testResult = "Test en cours…"
                     desk.test { testResult = it }
-                }, enabled = settings.deskAddress.isNotBlank()) { Text("Test") }
+                }, enabled = settings.deskAddress.isNotBlank()) { Text("Tester") }
             }
         }
         if (testResult.isNotEmpty()) Text(testResult, color = Accent)
 
         if (settings.screenLookOn) {
             SwitchSetting(
-                "Use it for screen pictures",
-                "A real screenshot: sharp text, at any angle. Off: $name uses its camera instead.",
+                "L'utiliser pour les images de l'écran",
+                "Une vraie capture d'écran : texte net, sous n'importe quel angle. Désactivé : $name utilise plutôt sa caméra.",
                 settings.deskScreen
             ) { settings.deskScreen = it }
         }
 
         SwitchSetting(
-            "Let coding agents get my attention",
-            "When a coding agent (Antigravity, Cursor, Codex, Claude Code…) or a script on the " +
-                "computer finishes, gets stuck or needs your decision, $name looks at you and tells " +
-                "you. Away from your desk? It tells you when you're back. A blue glow means an agent " +
-                "is waiting for you. Setting up the agents: see the desk folder's README.",
+            "Laisser les agents de codage attirer mon attention",
+            "Quand un agent de codage (Antigravity, Cursor, Codex, Claude Code…) ou un script sur " +
+                "l'ordinateur se termine, est bloqué ou a besoin de ta décision, $name te regarde et te le dit. " +
+                "Éloigné de ton bureau ? Il te le dit à ton retour. Une lueur bleue signifie qu'un agent " +
+                "t'attend. Configuration des agents : voir le README du dossier desk.",
             settings.agentsOn
         ) { settings.agentsOn = it }
         if (settings.agentsOn) {
             SwitchSetting(
-                "Say the news out loud",
-                "In $name's voice (the few words of news go to Gemini to be spoken). Off: just a " +
-                    "look and a sound. In a focus session, only \"needs you\" and problems are spoken.",
+                "Dire les nouvelles à voix haute",
+                "Avec la voix de $name (les quelques mots de nouvelles vont à Gemini pour être prononcés). Désactivé : juste un " +
+                    "regard et un son. Lors d'une session de concentration, seuls les \"besoin de toi\" et les problèmes sont prononcés.",
                 settings.agentSpeak
             ) { settings.agentSpeak = it }
             Text(agentState, color = Accent)
             Text(
-                "Try it, on the computer:  python orbit_desk.py notify done \"Hello from my computer\"",
+                "Essaie, sur l'ordinateur :  python orbit_desk.py notify done \"Bonjour de mon ordinateur\"",
                 color = Muted
             )
         }
 
-        SettingTitle("Where's the computer?", "$name glances that way when it looks at your screen.")
+        SettingTitle("Où est l'ordinateur ?", "$name jette un œil par là quand il regarde ton écran.")
         ChoiceRow {
-            Choice("On its left", settings.deskOnLeft) { settings.deskOnLeft = true }
-            Choice("On its right", !settings.deskOnLeft) { settings.deskOnLeft = false }
+            Choice("À sa gauche", settings.deskOnLeft) { settings.deskOnLeft = true }
+            Choice("À sa droite", !settings.deskOnLeft) { settings.deskOnLeft = false }
         }
         SettingTitle(
-            "Privacy",
-            "With Orbit Desk, the picture goes from your computer to this phone over your home network, then to " +
-                "Gemini, only when you ask. The computer lists every look and every piece of agent " +
-                "news, and you can pause either there any time. Agents can only send short news and " +
-                "reactions: never photos, sound or your screen. Think twice on a work computer: your " +
-                "employer's rules apply."
+            "Confidentialité",
+            "Avec Orbit Desk, l'image passe de ton ordinateur à ce téléphone via ton réseau local, puis à " +
+                "Gemini, uniquement quand tu le demandes. L'ordinateur liste chaque regard et chaque nouvelle d'agent, " +
+                "et tu peux les mettre en pause là-bas à tout moment. Les agents ne peuvent envoyer que de courtes nouvelles et " +
+                "réactions : jamais de photos, de son ou ton écran. Réfléchis-y à deux fois sur un ordinateur de travail : les " +
+                "règles de ton employeur s'appliquent."
         )
     }
 }
 
 // 0 -> "midnight", 7 -> "7 AM", 12 -> "noon", 22 -> "10 PM"
 fun hourLabel(hour: Int) = when {
-    hour == 0 -> "midnight"
-    hour < 12 -> "$hour AM"
-    hour == 12 -> "noon"
-    else -> "${hour - 12} PM"
+    hour == 0 -> "minuit"
+    hour == 12 -> "midi"
+    else -> "$hour h"
 }
 
 @Composable
 fun AboutPage() {
-    SettingTitle("Orbit", "An open-source AI desk companion. Your phone is its face.")
-    Text("Made by Mike Warren (dinosaurmike) and contributors · MIT license", color = Muted)
+    SettingTitle("Orbit", "Un compagnon de bureau IA open-source. Ton téléphone est son visage.")
+    Text("Créé par Mike Warren (dinosaurmike) et contributeurs · Licence MIT", color = Muted)
     Text("github.com/dinosaurmike/Orbit", color = Accent)
     Text(
         "Version ${BuildConfig.VERSION_NAME}",
         color = Muted
     )
 
-    SettingTitle("Gestures", "On the eyes screen:")
-    Text("•  Tap: start or end a conversation", color = Color.White)
-    Text("••  Double-tap: sleep or wake (it wakes by itself when it sees you come back)", color = Color.White)
-    Text("—  Long-press: open these settings", color = Color.White)
-    Text("Stroke across the eyes: it purrs", color = Color.White)
-    Text("Hand gestures (if on): wave, thumbs up/down, ✌, 🤟, and a finger up for \"shh\"", color = Color.White)
+    SettingTitle("Gestes", "Sur l'écran des yeux :")
+    Text("•  Toucher : démarrer ou terminer une conversation", color = Color.White)
+    Text("••  Double toucher : dormir ou se réveiller (il se réveille tout seul quand il te voit revenir)", color = Color.White)
+    Text("—  Appui long : ouvrir ces paramètres", color = Color.White)
+    Text("Caresser sur les yeux : il ronronne", color = Color.White)
+    Text("Gestes de la main (si activés) : signe de la main, pouce en haut/bas, ✌, 🤟, et un doigt levé pour \"chut\"", color = Color.White)
 
-    SettingTitle("Things you can say", "During a conversation:")
-    Text("\"Goodnight\" or \"go to sleep\": sleep (microphone off; it wakes when you come back)", color = Color.White)
-    Text("\"Privacy mode\": camera and microphone fully off until you double-tap", color = Color.White)
-    Text("\"Bye\" or \"that's all\": stop listening", color = Color.White)
-    Text("\"Louder\" / \"quieter\": change its volume", color = Color.White)
-    Text("\"Remind me in 20 minutes to…\" / \"set a 5 minute timer\": it chimes and tells you", color = Color.White)
-    Text("\"What's on my desk?\": it looks down (tilts its head if the neck is connected)", color = Color.White)
-    Text("\"What do you think of this?\": it turns to your computer screen and looks", color = Color.White)
-    Text("\"Find my screen\": it looks around for your computer screen (needs the neck)", color = Color.White)
-    Text("\"Help me focus for 25 minutes\": calm, quiet company and a celebration at the end", color = Color.White)
-    Text("\"This is Sarah\": it learns her face (with Know who's who on)", color = Color.White)
-    Text("\"What did we do this week?\": a little recap", color = Color.White)
-    Text("\"My birthday is…\": it'll celebrate", color = Color.White)
-    Text("\"Hi Orby\" or \"Hey Orbit\": either name works", color = Color.White)
-    Text("\"Don't say hi when I come back\": turn the greeting off (or back on)", color = Color.White)
+    SettingTitle("Choses que tu peux dire", "Pendant une conversation :")
+    Text("\"Bonne nuit\" ou \"endors-toi\" : dormir (micro désactivé ; il se réveille à ton retour)", color = Color.White)
+    Text("\"Mode confidentialité\" : caméra et micro complètement désactivés jusqu'au double toucher", color = Color.White)
+    Text("\"Salut\" ou \"c'est tout\" : arrêter d'écouter", color = Color.White)
+    Text("\"Plus fort\" / \"moins fort\" : changer son volume", color = Color.White)
+    Text("\"Rappelle-moi dans 20 minutes de…\" / \"mets un minuteur de 5 minutes\" : il sonne et te le dit", color = Color.White)
+    Text("\"Qu'est-ce qu'il y a sur mon bureau ?\" : il regarde vers le bas (incline sa tête si le cou est connecté)", color = Color.White)
+    Text("\"Qu'est-ce que tu penses de ça ?\" : il se tourne vers l'écran de ton ordi et regarde", color = Color.White)
+    Text("\"Trouve mon écran\" : il cherche l'écran de ton ordinateur (nécessite le cou)", color = Color.White)
+    Text("\"Aide-moi à me concentrer pendant 25 minutes\" : compagnie calme, silencieuse et une célébration à la fin", color = Color.White)
+    Text("\"C'est Sarah\" : il apprend son visage (avec Reconnaître qui est qui activé)", color = Color.White)
+    Text("\"Qu'est-ce qu'on a fait cette semaine ?\" : un petit récapitulatif", color = Color.White)
+    Text("\"Mon anniversaire est…\" : il le célébrera", color = Color.White)
+    Text("\"Salut Orby\" ou \"Hé Orbit\" : les deux noms fonctionnent", color = Color.White)
+    Text("\"Ne dis pas bonjour quand je reviens\" : désactiver la salutation (ou la réactiver)", color = Color.White)
 
-    SettingTitle("Privacy", "What stays on the phone and what doesn't.")
+    SettingTitle("Confidentialité", "Ce qui reste sur le téléphone et ce qui n'y reste pas.")
     Text(
-        "Asleep, it only checks for a face once a second, on the phone, to wake when you come " +
-            "back; the microphone is off. Say \"privacy mode\" to switch the camera off too.",
+        "Endormi, il cherche un visage seulement une fois par seconde, sur le téléphone, pour se réveiller quand " +
+            "tu reviens ; le micro est désactivé. Dis \"mode confidentialité\" pour désactiver aussi la caméra.",
         color = Color.White
     )
-    Text("Face tracking happens entirely on this phone; camera images never leave it.", color = Color.White)
+    Text("Le suivi du visage se fait entièrement sur ce téléphone ; les images de la caméra ne le quittent jamais.", color = Color.White)
     Text(
-        "Your voice is sent to Google's Gemini only during a conversation (after you tap).",
-        color = Color.White
-    )
-    Text(
-        "Photos are only taken when you ask it to look (or once a day when you arrive, if " +
-            "you switch on \"Notice things\"), one at a time, and sent to Gemini.",
+        "Ta voix n'est envoyée à Gemini de Google que pendant une conversation (après avoir touché l'écran).",
         color = Color.White
     )
     Text(
-        "Your computer screen is only seen when you ask (with Orbit Desk set up), one picture " +
-            "at a time; the computer lists every look and can pause sharing.",
+        "Les photos ne sont prises que quand tu lui demandes de regarder (ou une fois par jour à ton arrivée, " +
+            "si tu actives \"Remarquer des choses\"), une par une, et envoyées à Gemini.",
         color = Color.White
     )
     Text(
-        "Memory notes are stored on this phone and sent to Gemini at the start of each " +
-            "conversation. See or wipe them on the Privacy page.",
+        "L'écran de ton ordinateur n'est vu que quand tu le demandes (avec Orbit Desk configuré), " +
+            "une image à la fois ; l'ordinateur liste chaque regard et peut mettre le partage en pause.",
+        color = Color.White
+    )
+    Text(
+        "Les notes de mémoire sont stockées sur ce téléphone et envoyées à Gemini au début de chaque " +
+            "conversation. Vois-les ou efface-les sur la page Confidentialité.",
         color = Color.White
     )
 }
@@ -1306,24 +1304,24 @@ private fun NeckUpdate(link: NeckLink) {
     if (!link.connected && message.isEmpty()) return
     val bundled = link.bundledVersion()
     Text(
-        "Neck firmware: " + (if (firmware > 0) "version $firmware" else "checking…") +
+        "Firmware du cou : " + (if (firmware > 0) "version $firmware" else "vérification…") +
             when {
                 bundled == 0 -> ""
-                bundled > firmware -> "  ·  version $bundled is ready to install"
-                else -> "  ·  up to date"
+                bundled > firmware -> "  ·  version $bundled est prête à être installée"
+                else -> "  ·  à jour"
             },
         color = Muted, fontSize = 14.sp
     )
     if (link.bundledNote.isNotEmpty()) Text(link.bundledNote, color = Muted, fontSize = 13.sp)
     if (firmware == 1 && bundled > 1) {
         Text(
-            "This first version can't update over Bluetooth: flash version $bundled once with the USB " +
-                "cable (neck/NECK_SETUP.md), then later updates come from here.",
+            "Cette première version ne peut pas se mettre à jour via Bluetooth : flashe la version $bundled une fois avec le câble " +
+                "USB (neck/NECK_SETUP.md), puis les mises à jour suivantes viendront d'ici.",
             color = Muted, fontSize = 14.sp
         )
     }
     if (available) {
-        Button(onClick = { link.update() }) { Text("Update the neck (about a minute)") }
+        Button(onClick = { link.update() }) { Text("Mettre à jour le cou (environ une minute)") }
     }
     if (updating) {
         LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
@@ -1353,21 +1351,21 @@ private fun VoiceDirectionTest(voice: VoiceDirection, settings: Settings) {
         }
     }
     SettingTitle(
-        "Turn toward voices (test)",
-        "Can this phone tell which way a voice comes from? Start, then talk or clap from your left, " +
-            "straight ahead and your right (an arm's length away or more). The dot should follow you. " +
-            "The usual microphone (and the wake word) pauses while this runs."
+        "Se tourner vers les voix (test)",
+        "Ce téléphone peut-il dire d'où vient une voix ? Démarre, puis parle ou tape dans tes mains à ta gauche, " +
+            "droit devant et à ta droite (à une longueur de bras ou plus). Le point devrait te suivre. " +
+            "Le micro habituel (et le mot de réveil) se mettent en pause pendant l'exécution."
     )
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Button(onClick = { if (running) voice.stop() else voice.start() }) { Text(if (running) "Stop" else "Start the test") }
+        Button(onClick = { if (running) voice.stop() else voice.start() }) { Text(if (running) "Arrêter" else "Démarrer le test") }
         if (running) Text(status, color = Muted, fontSize = 14.sp)
     }
     if (running) {
         Text(
             when (stereo) {
-                null -> "Checking for real stereo… make some sound"
-                true -> "✓ Real stereo: the two sides hear differently"
-                false -> "✗ Both sides are identical: this phone can't tell direction this way"
+                null -> "Vérification de la vraie stéréo… fais du bruit"
+                true -> "✓ Vraie stéréo : les deux côtés entendent différemment"
+                false -> "✗ Les deux côtés sont identiques : ce téléphone ne peut pas détecter la direction de cette façon"
             },
             color = if (stereo == false) Color(0xFFFF8A80) else Accent, fontSize = 14.sp
         )
@@ -1381,11 +1379,11 @@ private fun VoiceDirectionTest(voice: VoiceDirection, settings: Settings) {
             drawRect(Accent.copy(alpha = 0.5f), Offset(0f, size.height - 3.dp.toPx()), Size(size.width * level, 3.dp.toPx()))
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("your left", color = Muted, fontSize = 12.sp)
-            Text("your right", color = Muted, fontSize = 12.sp)
+            Text("ta gauche", color = Muted, fontSize = 12.sp)
+            Text("ta droite", color = Muted, fontSize = 12.sp)
         }
     }
-    SwitchSetting("Swap left and right", "If the dot goes the opposite way from you.", settings.voiceFlip) {
+    SwitchSetting("Inverser la gauche et la droite", "Si le point part dans la direction opposée à toi.", settings.voiceFlip) {
         settings.voiceFlip = it
     }
 }

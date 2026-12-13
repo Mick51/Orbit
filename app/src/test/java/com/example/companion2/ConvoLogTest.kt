@@ -39,9 +39,9 @@ class ConvoLogTest {
         assertEquals("What's on my desk?", c.lines[0].text)
         assertEquals("I can't quite tell from here.", c.lines[3].text)
         val text = ConvoLog.asText(c)
-        assertTrue(text, text.contains("Heard: What's on my desk?"))
-        assertTrue(text, text.contains("""Tool: look {"where":"down"}"""))
-        assertTrue(text, text.contains("Ended: Bye for now"))
+        assertTrue(text, text.contains("Entendu : What's on my desk?"))
+        assertTrue(text, text.contains("""Outil : look {"where":"down"}"""))
+        assertTrue(text, text.contains("Terminé : Bye for now"))
     }
 
     @Test

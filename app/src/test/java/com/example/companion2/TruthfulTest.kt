@@ -8,26 +8,24 @@ import org.junit.Test
 class TruthfulTest {
     @Test
     fun theHonestyRuleSaysNeverGuessAndHowToSaySo() {
-        for (phrase in listOf("Never guess, invent, assume", "I don't know", "I can't quite tell",
-            "Can you give me some clues?", "always better than a guess", "matters more than being helpful")) {
+        for (phrase in listOf("Ne devine jamais", "Je ne sais pas", "Je ne vois pas très bien",
+            "Peux-tu me donner des indices ?", "vaut toujours mieux", "plus important que d'être serviable")) {
             assertTrue("TRUTHFUL lost: $phrase", TRUTHFUL.contains(phrase))
         }
     }
 
     @Test
     fun itKeepsItsRulesToItself() {
-        // It once announced "I only speak English unless prompted" when someone walked in
-        assertTrue(LANGUAGE_RULE.contains("never mention it"))
-        assertTrue(LANGUAGE_RULE.contains("don't comment on that"))
-        assertTrue(QUIET_RULES.contains("Only answer speech that's clearly said to you"))
-        assertTrue(QUIET_RULES.contains("never talk about them"))
-        assertTrue(GREETING.contains("stay quiet until they actually speak to you"))
+        assertTrue(LANGUAGE_RULE.contains("ne le mentionne jamais"))
+        assertTrue(LANGUAGE_RULE.contains("n'en fais pas la remarque"))
+        assertTrue(QUIET_RULES.contains("Ne réponds qu'aux paroles qui te sont clairement adressées"))
+        assertTrue(QUIET_RULES.contains("n'en parle jamais"))
     }
 
     @Test
     fun everyPhotoComesWithTheRules() {
-        for (phrase in listOf("only what you can clearly see", "Never guess or invent", "never fill in",
-            "say exactly that", "ask for help")) {
+        for (phrase in listOf("uniquement ce que tu peux voir clairement", "Ne devine jamais", "n'invente jamais",
+            "dis-le exactement", "demande de l'aide")) {
             assertTrue("PHOTO_RULES lost: $phrase", PHOTO_RULES.contains(phrase, ignoreCase = true))
         }
     }

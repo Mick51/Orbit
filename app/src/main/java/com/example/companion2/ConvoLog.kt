@@ -79,20 +79,20 @@ object ConvoLog {
 
     // One conversation as plain text, to read or copy (and send to whoever's helping you)
     fun asText(c: Conversation): String {
-        val day = SimpleDateFormat("EEE d MMM, h:mm:ss a", Locale.getDefault())
-        val time = SimpleDateFormat("h:mm:ss a", Locale.getDefault())
+        val day = SimpleDateFormat("EEE d MMM, HH:mm:ss", Locale.FRENCH)
+        val time = SimpleDateFormat("HH:mm:ss", Locale.FRENCH)
         return buildString {
-            append("${day.format(Date(c.startedAt))}: ${c.reason}\n")
+            append("${day.format(Date(c.startedAt))} : ${c.reason}\n")
             for (l in c.lines) {
                 val label = when (l.kind) {
-                    "heard" -> "Heard"
-                    "said" -> "Said"
-                    "tool" -> "Tool"
+                    "heard" -> "Entendu"
+                    "said" -> "Dit"
+                    "tool" -> "Outil"
                     "photo" -> "Photo"
-                    "end" -> "Ended"
+                    "end" -> "Terminé"
                     else -> "Note"
                 }
-                append("${time.format(Date(l.at))}  $label: ${l.text.trim()}\n")
+                append("${time.format(Date(l.at))}  $label : ${l.text.trim()}\n")
             }
         }
     }

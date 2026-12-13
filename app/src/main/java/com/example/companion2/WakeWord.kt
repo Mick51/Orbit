@@ -44,14 +44,14 @@ private fun normalizeText(text: String): String {
 
 // The wake words from settings ("orbit, orby"), as the speech model should hear them
 fun wakePhrases(text: String) = text.split(",")
-    .map { it.trim().lowercase() }
+    .map { normalizeText(it.trim()) }
     .filter { it.isNotEmpty() }
     .flatMap { SOUNDS_LIKE[it] ?: listOf(it) }
     .distinct()
 
 // True if every wake word is one of Orbit's own names, which its fast ear knows
 fun onlyOrbitNames(text: String) = text.split(",")
-    .map { it.trim().lowercase() }
+    .map { normalizeText(it.trim()) }
     .filter { it.isNotEmpty() }
     .let { words -> words.isNotEmpty() && words.all { it in OrbitEar.NAMES } }
 
@@ -60,7 +60,7 @@ fun onlyOrbitNames(text: String) = text.split(",")
 // which fires the moment the name ends). For any other wake word it uses Vosk, a free offline
 // speech recognizer listening for the wake words versus "anything else".
 class WakeWord(private val context: Context, private val settings: Settings) {
-    @Volatile var status = "Off"                 // shown on the settings screen
+    @Volatile var status = "Désactivé"           // shown on the settings screen
     @Volatile var onHeard: (() -> Unit)? = null  // called (on a background thread) when heard
     // Called as soon as it hears what might be the start of its name ("or…"), before it's sure:
     // so music can drop straight away while you're still saying it
@@ -115,12 +115,12 @@ class WakeWord(private val context: Context, private val settings: Settings) {
                 }
             }
             if (ear != null) {
-                status = "Ready (fast ear) · say \"${settings.wakePhrase.trim()}\""
+                status = "Prêt (oreille rapide) · dis « ${settings.wakePhrase.trim()} »"
                 return
             }
         }
         if (model != null) {
-            status = "Ready · say \"${settings.wakePhrase.trim()}\""
+            status = "Prêt · dis « ${settings.wakePhrase.trim()} »"
             return
         }
         if (preparing) return
@@ -128,13 +128,13 @@ class WakeWord(private val context: Context, private val settings: Settings) {
         thread(name = "wake-word-setup") {
             try {
                 if (!isModelValid()) download()
-                status = "Loading the speech model…"
+                status = "Chargement du modèle vocal…"
                 LibVosk.setLogLevel(LogLevel.WARNINGS)
                 model = Model(File(modelDir, WAKE_MODEL_NAME).absolutePath)
-                status = "Ready · say \"${settings.wakePhrase.trim()}\""
+                status = "Prêt · dis « ${settings.wakePhrase.trim()} »"
             } catch (e: Exception) {
                 Log.e("Orbit", "Wake word setup failed", e)
-                status = "Couldn't set up the wake word: ${e.message ?: e.javaClass.simpleName}"
+                status = "Impossible de configurer le mot de réveil : ${e.message ?: e.javaClass.simpleName}"
             } finally {
                 preparing = false
             }
@@ -142,7 +142,7 @@ class WakeWord(private val context: Context, private val settings: Settings) {
     }
 
     private fun download() {
-        status = "Downloading the speech model (about 40 MB)…"
+        status = "Téléchargement du modèle vocal (environ 40 Mo)…"
         modelDir.deleteRecursively()
         modelDir.mkdirs()
         val request = Request.Builder().url(WAKE_MODEL_URL).build()
@@ -151,7 +151,7 @@ class WakeWord(private val context: Context, private val settings: Settings) {
             val body = response.body ?: throw IOException("download was empty")
             val total = body.contentLength()
             val counted = CountingStream(body.byteStream()) { done ->
-                if (total > 0) status = "Downloading the speech model… ${done * 100 / total}%"
+                if (total > 0) status = "Téléchargement du modèle vocal… ${done * 100 / total}%"
             }
             ZipInputStream(counted.buffered()).use { zip -> unzip(zip) }
         }
@@ -288,7 +288,7 @@ class WakeWord(private val context: Context, private val settings: Settings) {
                 val now = System.currentTimeMillis()
                 if (now - earFiredAt < 1500) return@execute
                 if (score >= EAR_MAYBE) {
-                    lastHeard = "sounded %d%% like its name".format((score * 100).toInt())
+                    lastHeard = "A ressemblé à %d %% à son nom".format((score * 100).toInt())
                     if (now - earMaybeAt > 1000) {
                         earMaybeAt = now
                         onMaybe?.invoke()

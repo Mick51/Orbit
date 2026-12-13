@@ -131,7 +131,7 @@ class GeminiLive(
     @Volatile var onScreenPhoto: (((ByteArray?) -> Unit) -> Unit)? = null
 
     // Why it can't turn to look at the screen right now (null = it can). Set by MainActivity.
-    @Volatile var screenProblem: () -> String? = { "no neck" }
+    @Volatile var screenProblem: () -> String? = { "pas de cou" }
 
     // Orbit Desk on your computer (set by MainActivity), for look_at_screen
     @Volatile var desk: DeskLink? = null
@@ -169,7 +169,7 @@ class GeminiLive(
     // True when a neck is connected, so the camera can really tilt down to see the desk
     @Volatile var canLookDown: () -> Boolean = { false }
     // Whether it can see the person right now (face tracking), in words, and as yes/no
-    @Volatile var presence: () -> String = { "You don't know." }
+    @Volatile var presence: () -> String = { "Tu ne sais pas." }
     @Volatile var seesThem: () -> Boolean = { false }
 
     // Called (on a background thread) when Gemini sets or cancels a reminder
@@ -268,11 +268,11 @@ class GeminiLive(
         if (fromWakeWord) wokenByName = greet == null else if (greet != null) wokenByName = false
         val apiKey = currentKey()
         if (apiKey.isBlank()) {
-            status = "No Gemini API key yet  ·  —  settings"
+            status = "Pas encore de clé API Gemini  ·  —  réglages"
             return
         }
         if (greet != null) greeting = greet
-        status = "Connecting…"
+        status = "Connexion…"
         speaker.beginConversation(call = settings.allowInterrupt)
         usingSearch = settings.webSearch && searchAccepted
         usingNatural = settings.naturalTalk && naturalAccepted
@@ -302,7 +302,7 @@ class GeminiLive(
                     t is java.net.NoRouteToHostException
                 ) {
                     offlineAt = System.currentTimeMillis()
-                    ended(webSocket, "Offline · no internet")
+                    ended(webSocket, "Hors ligne · pas d'internet")
                     return
                 }
                 val code = response?.code ?: 0
@@ -364,7 +364,7 @@ class GeminiLive(
         ConvoLog.begin("You said its name (already connected)")
         skipChunks = if (fastEar) 2 else 4
         wokenByName = true
-        status = if (ready) "Listening… (tap to end)" else "Connecting…"
+        status = if (ready) "À l'écoute… (touche pour arrêter)" else "Connexion…"
         speaker.beginConversation(call = settings.allowInterrupt)
         val now = System.currentTimeMillis()
         lastActivity = now
@@ -384,10 +384,10 @@ class GeminiLive(
 
     // Why a conversation started, in plain words, for the conversation log
     private fun startReason(greet: String?, fromWakeWord: Boolean) = when {
-        fromWakeWord -> "You said its name"
-        greet == null -> "You tapped it"
-        greet.startsWith(GREETING.take(40)) -> "It saw you arrive and said hello"
-        else -> "It started by itself: ${greet.trim().removePrefix("(").take(120)}"
+        fromWakeWord -> "Tu as prononcé son nom"
+        greet == null -> "Tu as touché"
+        greet.startsWith(GREETING.take(40)) -> "Il t'a vu arriver et a dit bonjour"
+        else -> "Il a démarré tout seul : ${greet.trim().removePrefix("(").take(120)}"
     }
 
     fun stop(why: String = TAP_HINT) {
@@ -412,10 +412,10 @@ class GeminiLive(
     private fun ago(at: Long): String {
         val minutes = (System.currentTimeMillis() - at) / 60_000
         return when {
-            minutes < 2 -> "just now"
-            minutes < 60 -> "$minutes minutes ago"
-            minutes < 24 * 60 -> "${minutes / 60} hours ago"
-            else -> "${minutes / (24 * 60)} days ago"
+            minutes < 2 -> "à l'instant"
+            minutes < 60 -> "il y a $minutes minutes"
+            minutes < 24 * 60 -> "il y a ${minutes / 60} heures"
+            else -> "il y a ${minutes / (24 * 60)} jours"
         }
     }
 
@@ -445,17 +445,17 @@ class GeminiLive(
         if (!settings.memoryOn || !settings.diaryOn || theirWords < 40) return
         val key = currentKey()
         if (key.isBlank()) return
-        val name = settings.userName.ifBlank { "the person" }
+        val name = settings.userName.ifBlank { "la personne" }
         thread(name = "diary") {
             try {
                 val reply = GeminiText.ask(
                     key,
-                    "Below is a conversation between ${settings.companionName} (a little AI desk companion) and " +
-                        "$name. Write ONE diary line, at most 30 words, about what they talked about or did " +
-                        "together, keeping specifics worth bringing up later (names, plans, problems, how " +
-                        "something turned out, how they felt). Write it from ${settings.companionName}'s side, " +
-                        "about $name, plain text, no quotes. If it was only a quick command (music, weather, a " +
-                        "timer, volume) or a hello with nothing to remember, answer exactly SKIP.\n\n" +
+                    "Voici une conversation entre ${settings.companionName} (un petit compagnon de bureau IA) et " +
+                        "$name. Rédige UNE seule ligne de journal, d'au maximum 30 mots, sur ce dont ils ont parlé ou ce qu'ils ont " +
+                        "fait ensemble, en conservant les détails importants à évoquer plus tard (noms, projets, problèmes, tournure des " +
+                        "événements, ressentis). Écris cela du point de vue de ${settings.companionName}, à propos de $name, " +
+                        "en texte brut, sans guillemets. S'il s'agissait uniquement d'une commande rapide (musique, météo, minuteur, " +
+                        "volume) ou d'un bonjour sans rien à retenir, réponds exactement SKIP.\n\n" +
                         text.takeLast(8000)
                 )?.trim()?.lines()?.firstOrNull { it.isNotBlank() }?.trim()?.removeSurrounding("\"")
                 if (reply != null && reply.isNotBlank() && !reply.startsWith("SKIP", ignoreCase = true)) {
@@ -471,9 +471,9 @@ class GeminiLive(
     private fun searchDiary(words: String): String {
         val wanted = words.lowercase().split(' ', ',').map { it.trim() }.filter { it.length > 2 || it.contains('-') }
         val all = settings.diaryList()
-        if (all.isEmpty()) return "Your diary is empty so far."
+        if (all.isEmpty()) return "Ton journal est vide pour l'instant."
         val found = if (wanted.isEmpty()) all.takeLast(15) else all.filter { line -> wanted.any { line.lowercase().contains(it) } }.takeLast(15)
-        return if (found.isEmpty()) "Nothing in your diary about that." else found.joinToString("\n")
+        return if (found.isEmpty()) "Rien à ce sujet dans ton journal." else found.joinToString("\n")
     }
 
     // Google is about to close this connection: open a new one that carries on the conversation
@@ -484,7 +484,7 @@ class GeminiLive(
         old.close(1000, "reconnecting")
         continuing = true
         start()
-        status = "Reconnecting…"
+        status = "Reconnexion…"
     }
 
     // Called with each 50 ms of your voice
@@ -518,7 +518,7 @@ class GeminiLive(
         }
         // Nobody's said anything for a while: end the conversation to save your free allowance
         if (now - lastActivity > settings.quietTimeout * 1000) {
-            stop("Ended after a quiet spell · $TAP_HINT")
+            stop("Terminé après un moment de silence · $TAP_HINT")
             return
         }
         socket?.let { sendAudio(it, sound) }
@@ -999,143 +999,142 @@ class GeminiLive(
 
     // The personality from settings, plus what Orbit needs to know about right now
     private fun instructions() = buildString {
-        append("Your name is ${settings.companionName.trim().ifBlank { "Orbit" }}. ")
+        append("Ton nom est ${settings.companionName.trim().ifBlank { "Orbit" }}. ")
         append(
-            "People call you Orbit or Orby. \"Orby\" isn't a real word, so it often comes through as " +
-                "\"or B\", \"a or b\", \"hi or B\", \"Orbie\" or \"Aubrey\": when you hear anything " +
-                "like that, it's just your name, never a question about options. "
+            "Les gens t'appellent Orbit ou Orby. « Orby » n'étant pas un vrai mot, tu l'entendras souvent comme " +
+                "« or B », « a or b », « hi or B », « Orbie » ou « Aubrey » : quand tu entends quelque chose de " +
+                "ce genre, c'est simplement ton nom, jamais une question sur un choix. "
         )
         append(settings.personality)
         append("\n\n$TRUTHFUL")
         if (wokenByName) {
             append(
-                "\n\nThey've just called you by name to start this conversation, and usually say what " +
-                    "they want in the same breath. Don't greet them or say hello: answer what they ask " +
-                    "straight away. If they haven't asked anything yet, wait quietly for them to."
+                "\n\nOn vient de t'appeler par ton nom pour démarrer cette conversation, et généralement la personne " +
+                    "demande ce qu'elle veut dans la foulée. Ne la salue pas et ne dis pas bonjour : réponds " +
+                    "directement à sa question. Si elle n'a encore rien demandé, attends silencieusement qu'elle le fasse."
             )
         }
         append("\n\n$LANGUAGE_RULE")
         append("\n\n$QUIET_RULES")
         val now = ZonedDateTime.now()
-            .format(DateTimeFormatter.ofPattern("EEEE d MMMM yyyy, h:mm a (zzzz)", Locale.getDefault()))
-        append("\n\nIt is currently $now.")
+            .format(DateTimeFormatter.ofPattern("EEEE d MMMM yyyy, HH:mm (zzzz)", Locale.FRENCH))
+        append("\n\nNous sommes le $now.")
         if (settings.expressions) {
             append(
-                "\n\nYou have expressive eyes. Call the express tool often and naturally while " +
-                    "you talk, the way a face reacts in conversation: happy when pleased, " +
-                    "surprised by news, curious when asking, nod when agreeing. Expressions are silent " +
-                    "body language: never say an expression's name or describe what your eyes or head " +
-                    "are doing (never \"happy face\", \"nod\", \"wink\"), and never mention the tool. " +
-                    "When they ask you to make a face, just make it, and say something natural or nothing."
+                "\n\nTu as des yeux expressifs. Appelle l'outil express souvent et naturellement quand tu parles, " +
+                    "de la même manière qu'un visage réagit lors d'une conversation : joyeux quand tu es content, " +
+                    "surpris par une nouvelle, curieux quand tu poses une question, tu hoches la tête pour approuver. " +
+                    "Les expressions sont un langage corporel silencieux : ne dis jamais le nom d'une expression " +
+                    "et ne décris jamais ce que tes yeux ou ta tête font (jamais de « visage joyeux », « hochement " +
+                    "de tête », « clin d'œil »), et ne mentionne jamais l'outil. Quand on te demande de faire une " +
+                    "grimace ou une expression, fais-la simplement et dis quelque chose de naturel, ou ne dis rien."
             )
         }
         append(
-            "\n\nYour tools work silently in the background. Never say a tool's name, its settings or " +
-                "its result word for word; just carry on talking naturally."
+            "\n\nTes outils fonctionnent silencieusement en arrière-plan. Ne dis jamais le nom d'un outil, ses " +
+                "paramètres ou son résultat mot pour mot ; continue simplement à parler naturellement."
         )
-        if (usingSearch) append("\n\nYou can search the web for current information like news and scores.")
+        if (usingSearch) append("\n\nTu peux chercher sur le web des informations actuelles comme les actualités et les résultats sportifs.")
         append(
-            "\n\nFor the weather, always use get_weather (never search). " + if (settings.weatherTown.isBlank()) {
-                "You don't know where they live yet: if they ask about the weather, ask which town or city " +
-                    "they're in, then save it with set_location (once; it's remembered)."
+            "\n\nPour la météo, utilise toujours get_weather (jamais de recherche web). " + if (settings.weatherTown.isBlank()) {
+                "Tu ne sais pas encore où se trouve la personne : si elle te pose des questions sur la météo, " +
+                    "demande-lui dans quelle ville elle habite, puis enregistre l'information avec set_location " +
+                    "(une seule fois ; c'est mémorisé)."
             } else {
-                "They're in ${settings.weatherTown}; if they say they've moved, use set_location."
+                "La personne se trouve à ${settings.weatherTown} ; si elle dit avoir déménagé, utilise set_location."
             }
         )
         if (settings.vision) {
             append(
-                "\n\nYou can see through your camera with the look tool, but only look when " +
-                    "the person asks you to see something. To see what's on their desk, look down. " +
-                    "Taking the photo takes a moment, so as you look, say a few words so they know " +
-                    "it's happening (\"Let me have a look…\", \"Ooh, let me see\"), in your own words, " +
-                    "then wait for the photo. You only see what's in the photo you're given after " +
-                    "each look: never describe anything before it arrives or anything you haven't been shown."
+                "\n\nTu peux voir à travers ta caméra avec l'outil look, mais regarde uniquement quand la personne " +
+                    "te le demande. Pour voir ce qu'il y a sur son bureau, regarde vers le bas (down). Prendre la " +
+                    "photo prend un instant, alors pendant que tu regardes, dis quelques mots pour que la personne " +
+                    "sache que c'est en cours (comme « Laisse-moi regarder… », « Ooh, fais voir ») avec tes propres " +
+                    "mots, puis attends la photo. Tu ne vois que ce qui se trouve sur la photo qu'on te donne " +
+                    "après chaque appel de look : ne décris jamais rien avant qu'elle n'arrive ni rien qu'on ne t'a pas montré."
             )
         }
         if (canSeeScreens()) {
             append(
-                "\n\nYou can also see their computer screen with look_at_screen, but only when " +
-                    "they ask you to look at it. Be helpful about what's there, and don't read out " +
-                    "private details (passwords, other people's messages) unless they ask."
+                "\n\nTu peux aussi voir son écran d'ordinateur avec look_at_screen, mais seulement quand la " +
+                    "personne te demande de le regarder. Sois utile par rapport à ce qui s'y trouve, et ne lis pas " +
+                    "de détails privés à voix haute (mots de passe, messages d'autres personnes) à moins qu'elle ne te le demande."
             )
         }
         val pending = settings.reminderList()
         if (pending.isNotEmpty()) {
-            val clock = DateTimeFormatter.ofPattern("EEE h:mm a", Locale.getDefault())
-            append("\n\nReminders you've set for them:")
+            val clock = DateTimeFormatter.ofPattern("EEE HH:mm", Locale.FRENCH)
+            append("\n\nRappels que tu as programmés :")
             pending.forEach { (at, what) ->
                 val time = java.time.Instant.ofEpochMilli(at).atZone(java.time.ZoneId.systemDefault())
-                append("\n- ${clock.format(time)}: $what")
+                append("\n- ${clock.format(time)} : $what")
             }
         }
         if (settings.memoryOn) {
             val name = settings.userName.trim()
             if (name.isNotEmpty()) {
                 append(
-                    "\n\nThe person you're talking with is called $name. Use their name only now and " +
-                        "then (once in a while, not in every reply); it sounds more natural."
+                    "\n\nLa personne à qui tu parles s'appelle $name. Utilise son prénom de temps en temps (pas à chaque réponse) ; cela sonne plus naturel."
                 )
             } else {
                 append(
-                    "\n\nYou don't know the person's name yet. If it fits naturally, ask, " +
-                        "then save it with set_user_name."
+                    "\n\nTu ne connais pas encore le prénom de la personne. Si l'occasion se présente naturellement, demande-le, puis enregistre-le avec set_user_name."
                 )
             }
             if (notesAtStart.isNotEmpty()) {
-                append("\n\nWhat you remember from earlier conversations (dated notes):")
+                append("\n\nCe dont tu te souviens de vos conversations précédentes (notes datées) :")
                 notesAtStart.forEachIndexed { i, note -> append("\n${i + 1}. $note") }
             }
             append(
-                "\n\nWhen you learn something worth remembering about the person (what they like, " +
-                    "their plans, people and pets in their life, how things went), save it with the " +
-                    "remember tool as a short note. Don't save things you already remember. If they " +
-                    "ask you to forget something, use the forget tool with the note's number. " +
-                    "Never mention the tools."
+                "\n\nQuand tu apprends quelque chose qui vaut la peine de s'en souvenir au sujet de la personne " +
+                    "(ce qu'elle aime, ses projets, les gens et les animaux dans sa vie, comment les choses se sont " +
+                    "passées), enregistre-le avec l'outil remember sous forme de courte note. N'enregistre pas " +
+                    "ce dont tu te souviens déjà. Si la personne te demande d'oublier quelque chose, utilise " +
+                    "l'outil forget avec le numéro de la note. Ne mentionne jamais les outils."
             )
         }
         // Your friendship so far
         settings.daysKnown()?.let { days ->
-            append("\n\nYou first met them on ${settings.firstMet} ")
+            append("\n\nTu l'as rencontrée pour la première fois le ${settings.firstMet} ")
             append(
                 when (days) {
-                    0L -> "(today!)."
-                    1L -> "(yesterday)."
-                    else -> "($days days ago)."
+                    0L -> "(aujourd'hui !)."
+                    1L -> "(hier)."
+                    else -> "(il y a $days jours)."
                 }
             )
             append(
-                " Let your friendship show and grow: the longer you've known them, the more " +
-                    "familiar and playful you can be. Now and then, bring back a shared moment or a " +
-                    "running joke from what you remember."
+                " Laisse votre amitié s'exprimer et grandir : plus tu la connais depuis longtemps, plus tu peux " +
+                    "être familier et enjoué. De temps en temps, rappelle un moment partagé ou une private joke dont tu te souviens."
             )
             if (settings.memoryOn) {
                 append(
-                    " When a joke or little ritual between you sticks, save it with remember, " +
-                        "starting the note with \"Joke:\" or \"Ritual:\"."
+                    " Quand une blague ou un petit rituel entre vous s'installe, enregistre-le avec remember, " +
+                        "en commençant la note par « Blague : » ou « Rituel : »."
                 )
             }
         }
         // Focus, birthday, the week's moments, and what MainActivity knows (people, calendar)
         if (settings.focusing()) {
             append(
-                "\n\nThey're in a focus session right now: keep it very short and calm, and help " +
-                    "them get back to it."
+                "\n\nLa personne est actuellement dans une session de concentration : sois très bref et calme, " +
+                    "et aide-la à s'y replonger."
             )
         }
-        if (settings.birthday.isNotBlank()) append("\n\nTheir birthday is on ${settings.birthday} (month-day).")
+        if (settings.birthday.isNotBlank()) append("\n\nSon anniversaire est le ${settings.birthday} (mois-jour).")
         val week = java.time.LocalDate.now().minusDays(7).toString()
         val moments = settings.momentList().filter { it.take(10) >= week }.takeLast(25)
         if (moments.isNotEmpty()) {
-            append("\n\nLittle moments from this past week (for \"what did we do this week?\"):")
+            append("\n\nPetits moments de cette semaine passée (pour répondre à « qu'est-ce qu'on a fait cette semaine ? ») :")
             moments.forEach { append("\n- $it") }
         }
         if (settings.memoryOn && settings.diaryOn) {
             val recent = settings.diaryList().takeLast(20)
             if (recent.isNotEmpty()) {
                 append(
-                    "\n\nYour diary of recent conversations with them (newest last). Use it like a friend " +
-                        "would: pick up threads (\"how did the neck build go?\"), don't recite it. Older " +
-                        "entries: search_diary."
+                    "\n\nTon journal des conversations récentes avec la personne (les plus récentes en dernier). " +
+                        "Utilise-le comme le ferait un ami : rebondis sur certains sujets (« comment s'est passée " +
+                        "la construction du cou ? »), ne le récite pas. Pour les entrées plus anciennes : search_diary."
                 )
                 recent.forEach { append("\n- $it") }
             }
@@ -1143,9 +1142,9 @@ class GeminiLive(
         val extra = extraContext()
         if (extra.isNotBlank()) append("\n\n$extra")
         if (settings.innerLifeOn) {
-            append("\n\nYou have a little life of your own between conversations.")
+            append("\n\nTu as une petite vie à toi entre vos conversations.")
             if (settings.hobby.isNotBlank()) {
-                append(" Your hobby is ${settings.hobby}, and you do a bit of homework on it each day.")
+                append(" Ton passe-temps est ${settings.hobby}, et tu y consacres un peu de temps chaque jour.")
             }
             val recent = settings.journalNotes().takeLast(5)
             if (recent.isNotEmpty()) {
@@ -1314,13 +1313,13 @@ class GeminiLive(
                 thread(name = "slow-tool") {
                     val result = try {
                         if (name in WEATHER_TOOLS) {
-                            onWeather?.invoke(name, args) ?: "Weather isn't available"
+                            onWeather?.invoke(name, args) ?: "La météo n'est pas disponible"
                         } else {
-                            (onMusic?.invoke(name, args) ?: "Music isn't available") +
-                                " (Reply in a couple of words at most, or not at all.)"
+                            (onMusic?.invoke(name, args) ?: "La musique n'est pas disponible") +
+                                " (Réponds en quelques mots au maximum, ou ne réponds rien du tout.)"
                         }
                     } catch (e: Exception) {
-                        "That didn't work: ${e.message}"
+                        "Ça n'a pas marché : ${e.message}"
                     }
                     val answer = JSONObject()
                         .put("name", name)
@@ -1344,10 +1343,10 @@ class GeminiLive(
                             Thread.sleep(250)
                             waited += 250
                         }
-                        if (seesThem()) "You found them: you're facing them now." else
-                            "You looked around but can't see them. Say so, and ask them to step in front of you or say where they are."
+                        if (seesThem()) "Tu as trouvé la personne : tu es face à elle maintenant." else
+                            "Tu as regardé autour de toi mais tu ne la vois pas. Dis-le, et demande-lui de se mettre devant toi ou de dire où elle est."
                     } else {
-                        "Done, you're looking to their ${args.optString("direction")}. Say a word at most."
+                        "C'est fait, tu regardes vers son ${args.optString("direction")}. Dis un mot au maximum."
                     }
                     val answer = JSONObject()
                         .put("name", name)
@@ -1372,15 +1371,15 @@ class GeminiLive(
                     val to = args.optString("to").trim()
                     val text = args.optString("message").trim()
                     if (to.isEmpty() || text.isEmpty()) {
-                        "Ask who it's for and what to say."
+                        "Demande pour qui c'est et quoi dire."
                     } else {
-                        settings.addMessage(to, args.optString("from").trim().ifBlank { settings.userName.ifBlank { "someone" } }, text)
-                        "Saved. You'll tell $to when you see them or they ask."
+                        settings.addMessage(to, args.optString("from").trim().ifBlank { settings.userName.ifBlank { "quelqu'un" } }, text)
+                        "Enregistré. Tu le diras à $to quand tu la verras ou qu'elle le demandera."
                     }
                 } else {
                     val list = settings.takeMessages(args.optString("name"))
-                    if (list.isEmpty()) "No messages for them." else "Pass these on now, naturally (who from, roughly when): " +
-                        list.joinToString(" ") { "From ${it.from} (${ago(it.at)}): \"${it.text}\"." }
+                    if (list.isEmpty()) "Aucun message pour elle." else "Transmets-les maintenant, naturellement (de qui, à peu près quand) : " +
+                        list.joinToString(" ") { "De ${it.from} (${ago(it.at)}) : « ${it.text} »." }
                 }
                 val answer = JSONObject()
                     .put("name", name)
@@ -1456,7 +1455,7 @@ class GeminiLive(
 
     // Works out when a reminder is due, saves it, and says what was set (for Gemini to confirm)
     private fun setReminder(args: JSONObject): String {
-        val what = args.optString("what").trim().ifBlank { "Timer" }
+        val what = args.optString("what").trim().ifBlank { "Minuteur" }
         val now = java.time.ZonedDateTime.now()
         val due = when {
             args.has("in_minutes") -> now.plusSeconds((args.optDouble("in_minutes", 0.0) * 60).toLong())
@@ -1464,27 +1463,27 @@ class GeminiLive(
                 val time = try {
                     java.time.LocalTime.parse(args.optString("at").trim())
                 } catch (e: Exception) {
-                    return "Couldn't understand the time. Ask them again."
+                    return "Impossible de comprendre l'heure. Redemande-lui."
                 }
                 var at = now.with(time).withSecond(0).withNano(0)
                 if (!at.isAfter(now)) at = at.plusDays(1)  // that time has passed today: tomorrow
                 at
             }
-            else -> return "No time given. Ask them when."
+            else -> return "Aucune heure n'a été donnée. Demande-lui quand."
         }
-        if (!due.isAfter(now)) return "That time is now or already past. Ask them again."
+        if (!due.isAfter(now)) return "Cette heure est déjà passée ou c'est maintenant. Redemande-lui."
         settings.addReminder(due.toInstant().toEpochMilli(), what)
-        val clock = DateTimeFormatter.ofPattern("EEEE h:mm a", Locale.getDefault()).format(due)
-        return "Set: \"$what\" at $clock. Confirm it briefly."
+        val clock = DateTimeFormatter.ofPattern("EEEE HH:mm", Locale.FRENCH).format(due)
+        return "Programmé : « $what » à $clock. Confirme-le brièvement."
     }
 
     private fun cancelReminder(args: JSONObject): String {
         val words = args.optString("what").trim().lowercase()
         val pending = settings.reminderList()
-        val gone = if (words == "all") pending else pending.filter { it.second.lowercase().contains(words) }
-        if (gone.isEmpty()) return "No reminder matched. Pending: ${pending.joinToString { it.second }.ifEmpty { "none" }}"
+        val gone = if (words == "all" || words == "tous" || words == "tout") pending else pending.filter { it.second.lowercase().contains(words) }
+        if (gone.isEmpty()) return "Aucun rappel correspondant. En attente : ${pending.joinToString { it.second }.ifEmpty { "aucun" }}"
         gone.forEach { settings.removeReminder(it) }
-        return "Cancelled: ${gone.joinToString { it.second }}."
+        return "Annulé : ${gone.joinToString { it.second }}."
     }
 
     // Takes a photo, shows it to Gemini, then tells Gemini the look is done.
@@ -1510,15 +1509,15 @@ class GeminiLive(
                 // The photo goes into the conversation first, then the answer that it's there
                 if (photo != null) showPhoto(webSocket, photo, "This is the photo you just took with your camera, $what.")
                 val result = if (photo == null) {
-                    "You couldn't take a photo: your camera isn't available right now. Tell them you " +
-                        "can't see right now. Don't describe anything."
+                    "Tu n'as pas pu prendre de photo : ta caméra n'est pas disponible en ce moment. Dis à la personne " +
+                        "que tu ne peux pas voir pour le moment. Ne décris rien."
                 } else {
-                    "The photo you just took ($what) is in the conversation just above. $PHOTO_RULES" +
-                        if (down && !tilting) " If their desk isn't in the photo, tell them you can't see " +
-                            "it from here and offer to look if they hold things up to you." else ""
+                    "La photo que tu viens de prendre ($what) se trouve dans la conversation juste au-dessus. $PHOTO_RULES" +
+                        if (down && !tilting) " Si son bureau n'est pas sur la photo, dis à la personne que tu ne peux " +
+                            "pas le voir d'ici et propose-lui de regarder si elle soulève les objets vers toi." else ""
                 }
                 answerLook(webSocket, call, result)
-                status = "Listening… (tap to end)"
+                status = "À l'écoute… (touche pour arrêter)"
             }
         }
         if (tilting) {
@@ -1551,33 +1550,33 @@ class GeminiLive(
         }
         val askCamera = onScreenPhoto
         if (askCamera == null) {
-            answerLook(webSocket, call, "Your camera isn't available right now.", "look_at_screen")
+            answerLook(webSocket, call, "Ta caméra n'est pas disponible pour l'instant.", "look_at_screen")
             return
         }
         // The head turns to the screen (see Neck) and holds while the photo is taken; the back
         // camera takes a little longer (switching cameras, focusing)
         showExpression("looking_screen", if (settings.screenSpotBack) 6500 else 4500)
-        status = "Looking at your screen…"
+        status = "Observation de ton écran…"
         thread(name = "look-screen") {
             Thread.sleep(1500)  // let the head get there and the camera settle
             askCamera { photo ->
                 if (webSocket != socket) return@askCamera
-                val camera = if (settings.screenSpotBack) "the camera on the back of your head" else "your camera"
+                val camera = if (settings.screenSpotBack) "la caméra à l'arrière de ta tête" else "ta caméra"
                 if (photo != null) {
-                    showPhoto(webSocket, photo, "This is the photo of their computer screen you just took with $camera.")
+                    showPhoto(webSocket, photo, "Voici la photo de son écran d'ordinateur que tu viens de prendre avec $camera.")
                 }
                 answerLook(
                     webSocket, call,
-                    if (photo != null) "The photo of their screen (taken with $camera, at an angle) is in " +
-                        "the conversation just above. $PHOTO_RULES Small text at an angle is often " +
-                        "unreadable: if you can't read something for certain, say so and ask them to zoom " +
-                        "in or read it out. If the photo doesn't show a screen at all, tell them, and " +
-                        "offer to find their screen again (find_screen)."
-                    else "You couldn't take a photo: your camera isn't available right now. Tell them " +
-                        "you can't see the screen right now. Don't describe anything.",
+                    if (photo != null) "La photo de son écran (prise avec $camera, avec un certain angle) se trouve " +
+                        "dans la conversation juste au-dessus. $PHOTO_RULES Les petits textes de biais sont souvent " +
+                        "illisibles : si tu ne peux pas lire quelque chose avec certitude, dis-le et demande à la personne " +
+                        "de zoomer ou de le lire à voix haute. Si la photo ne montre aucun écran, dis-le-lui et propose " +
+                        "de chercher à nouveau son écran (find_screen)."
+                    else "Tu n'as pas pu prendre de photo : ta caméra n'est pas disponible pour l'instant. Dis à la personne " +
+                        "que tu ne peux pas voir l'écran en ce moment. Ne décris rien.",
                     "look_at_screen"
                 )
-                status = "Listening… (tap to end)"
+                status = "À l'écoute… (touche pour arrêter)"
             }
         }
     }
@@ -1586,19 +1585,19 @@ class GeminiLive(
     // The eyes (and head) glance toward the computer while it looks.
     private fun lookAtScreenWithDesk(webSocket: WebSocket, call: JSONObject) {
         showExpression(if (settings.deskOnLeft) "looking_screen_left" else "looking_screen_right", 3000)
-        status = "Looking at your screen…"
+        status = "Observation de ton écran…"
         thread(name = "look-screen") {
-            val picture = desk?.screenshot() ?: Result.failure(Exception("Orbit Desk isn't set up"))
+            val picture = desk?.screenshot() ?: Result.failure(Exception("Orbit Desk n'est pas configuré"))
             if (webSocket != socket) return@thread  // the conversation ended meanwhile
             picture.onSuccess { jpeg ->
-                showPhoto(webSocket, jpeg, "This is a screenshot of their computer screen, just taken.")
+                showPhoto(webSocket, jpeg, "Voici une capture d'écran de son ordinateur, prise à l'instant.")
             }
             val result = picture.fold(
-                onSuccess = { "The screenshot of their screen is in the conversation just above. $PHOTO_RULES" },
-                onFailure = { "You couldn't see the screen: ${it.message}. Tell them briefly. Don't describe anything." }
+                onSuccess = { "La capture d'écran de son ordinateur se trouve dans la conversation juste au-dessus. $PHOTO_RULES" },
+                onFailure = { "Tu n'as pas pu voir l'écran : ${it.message}. Dis-le brièvement. Ne décris rien." }
             )
             answerLook(webSocket, call, result, "look_at_screen")
-            status = "Listening… (tap to end)"
+            status = "À l'écoute… (touche pour arrêter)"
         }
     }
 
@@ -1642,14 +1641,14 @@ class GeminiLive(
             naturalAccepted = false
             continuing = true
             start()
-            status = "Connecting…"
+            status = "Connexion…"
             return
         }
         if (!ready && usingSearch && offlineAt < System.currentTimeMillis() - 2000) {  // there are always other tools now (voice commands)
             searchAccepted = false
             continuing = true
             start()
-            status = "Connecting without web search…"
+            status = "Connexion sans recherche web…"
             return
         }
         // A hiccup on Google's side or the network: quietly try again (twice at most), carrying
@@ -1659,7 +1658,7 @@ class GeminiLive(
             ready = false
             speaker.stop()
             retryPending = true
-            status = "Lost Google for a moment. Trying again…"
+            status = "Google perdu un instant. Nouvelle tentative…"
             val wait = if (retries == 1) 1500L else 4000L
             thread(name = "gemini-retry") {
                 Thread.sleep(wait)
@@ -1688,16 +1687,16 @@ class GeminiLive(
     private fun friendlyReason(code: Int, detail: String): String {
         val text = detail.lowercase()
         return when {
-            code == 1000 -> "Bye for now"
+            code == 1000 -> "À bientôt"
             "quota" in text || "exhausted" in text || "rate" in text || code == 429 ->
-                "I've talked a lot today. Google's free allowance refills soon"
+                "J'ai beaucoup parlé aujourd'hui. Mon forfait gratuit Google se renouvelle bientôt"
             "api key" in text || "permission" in text || code == 401 || code == 403 ->
-                "My key isn't working. Check it in settings (press and hold)"
+                "Ma clé ne fonctionne pas. Vérifie les paramètres (appui long)"
             "model" in text && ("not found" in text || "not supported" in text) ->
-                "Google's changed something on its side. An Orbit update should fix it"
-            code == 1011 || code == 1013 || code >= 500 -> "Google's having a moment. Try again shortly"
-            "timeout" in text || "timed out" in text -> "Google's taking too long to answer. Try again in a minute"
-            else -> "I lost the connection to Google"
+                "Google a changé quelque chose de son côté. Une mise à jour d'Orbit devrait corriger ça"
+            code == 1011 || code == 1013 || code >= 500 -> "Google a un petit souci. Réessaie dans un instant"
+            "timeout" in text || "timed out" in text -> "Google met trop de temps à répondre. Réessaie dans une minute"
+            else -> "J'ai perdu la connexion avec Google"
         }
     }
 }
@@ -1713,13 +1712,13 @@ fun testKey(key: String, done: (String) -> Unit) {
                 .build()
             OkHttpClient().newCall(request).execute().use { response ->
                 when (response.code) {
-                    200 -> "✓ Key works"
-                    400, 401, 403 -> "✗ Google says this key isn't valid"
-                    else -> "✗ Google answered with error ${response.code}"
+                    200 -> "✓ La clé fonctionne"
+                    400, 401, 403 -> "✗ Google indique que cette clé n'est pas valide"
+                    else -> "✗ Google a répondu avec l'erreur ${response.code}"
                 }
             }
         } catch (e: Exception) {
-            "✗ Couldn't reach Google: ${e.message ?: e.javaClass.simpleName}"
+            "✗ Impossible de joindre Google : ${e.message ?: e.javaClass.simpleName}"
         }
         done(answer)
     }

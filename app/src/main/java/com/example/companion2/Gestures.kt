@@ -19,7 +19,7 @@ const val GESTURE_MODEL_URL =
     "https://storage.googleapis.com/mediapipe-models/gesture_recognizer/gesture_recognizer/float16/latest/gesture_recognizer.task"
 
 class Gestures(private val context: Context, private val settings: Settings) {
-    @Volatile var status = "Off"
+    @Volatile var status = "Désactivé"
     @Volatile private var recognizer: GestureRecognizer? = null
     @Volatile private var preparing = false
     // A gesture has to show up in two checks in a row (so a passing hand doesn't count)
@@ -34,9 +34,9 @@ class Gestures(private val context: Context, private val settings: Settings) {
         preparing = true
         thread(name = "gestures-setup") {
             try {
-                status = "Downloading the gesture model (about 8 MB)…"
+                status = "Téléchargement du modèle de gestes (environ 8 Mo)…"
                 val file = Models.get(File(context.filesDir, "models"), "gesture_recognizer.task", GESTURE_MODEL_URL) {
-                    status = "Downloading the gesture model… $it%"
+                    status = "Téléchargement du modèle de gestes… $it %"
                 }
                 val options = GestureRecognizer.GestureRecognizerOptions.builder()
                     .setBaseOptions(BaseOptions.builder().setModelAssetBuffer(Models.map(file)).build())
@@ -44,10 +44,10 @@ class Gestures(private val context: Context, private val settings: Settings) {
                     .setMinHandDetectionConfidence(0.5f)
                     .build()
                 recognizer = GestureRecognizer.createFromOptions(context, options)
-                status = "Ready · try a wave or a thumbs up"
+                status = "Prêt · essaie de faire coucou ou un pouce en l'air"
             } catch (e: Exception) {
                 Log.e("Orbit", "Gesture setup failed", e)
-                status = "Couldn't set up hand gestures: ${e.message ?: e.javaClass.simpleName}"
+                status = "Impossible de configurer les gestes de la main : ${e.message ?: e.javaClass.simpleName}"
             } finally {
                 preparing = false
             }

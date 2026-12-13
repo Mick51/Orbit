@@ -47,7 +47,7 @@ class DayCalendar(private val context: Context, private val settings: Settings) 
                     events.add(
                         Event(
                             id = c.getLong(0),
-                            title = c.getString(1)?.trim().orEmpty().ifBlank { "(no title)" },
+                            title = c.getString(1)?.trim().orEmpty().ifBlank { "(sans titre)" },
                             start = c.getLong(2),
                             end = c.getLong(3),
                             allDay = c.getInt(4) == 1
@@ -63,12 +63,12 @@ class DayCalendar(private val context: Context, private val settings: Settings) 
 
     // Today's events as short lines for Orbit, e.g. "2:00 PM–3:00 PM: Dentist"
     fun describeToday(): List<String> {
-        val clock = DateTimeFormatter.ofPattern("h:mm a", Locale.getDefault())
+        val clock = DateTimeFormatter.ofPattern("HH:mm", Locale.FRENCH)
         val zone = ZoneId.systemDefault()
         return today().map { e ->
-            if (e.allDay) "All day: ${e.title}"
+            if (e.allDay) "Toute la journée : ${e.title}"
             else "${clock.format(Instant.ofEpochMilli(e.start).atZone(zone))}–" +
-                "${clock.format(Instant.ofEpochMilli(e.end).atZone(zone))}: ${e.title}"
+                "${clock.format(Instant.ofEpochMilli(e.end).atZone(zone))} : ${e.title}"
         }
     }
 }

@@ -666,12 +666,13 @@ class MainActivity : ComponentActivity() {
     // Full screen: hide the status bar and navigation bar (swipe from an edge to see them)
     private fun hideSystemBars() {
         WindowCompat.setDecorFitsSystemWindows(window, false)
-        WindowInsetsControllerCompat(window, window.decorView).apply {
-            hide(WindowInsetsCompat.Type.systemBars())
-            systemBarsBehavior =
-                WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-        }
+        val controller = WindowInsetsControllerCompat(window, window.decorView)
+        controller.hide(WindowInsetsCompat.Type.systemBars())
+        controller.systemBarsBehavior =
+            WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
     }
+
+
 
     // Android sometimes brings the bars back (after a pop-up or the keyboard); hide them again
     override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -719,7 +720,7 @@ class MainActivity : ComponentActivity() {
         tracker.touched()
         if (asleep) wakeUp()
         val focusDone = what == FOCUS_LABEL
-        sounds.play(if (focusDone || what.contains("timer", ignoreCase = true)) Sound.TIMER else Sound.CHIME)
+        sounds.play(if (focusDone || (what.contains("timer", ignoreCase = true) || what.contains("minut", ignoreCase = true))) Sound.TIMER else Sound.CHIME)
         gemini.showExpression(if (focusDone) "celebrate" else "alert")
         if (focusDone) {
             settings.focusUntil = ""
@@ -1596,7 +1597,10 @@ class MainActivity : ComponentActivity() {
         // conversation open). "Orby" opens a new one any time.
         val starting = name in listOf("play_music", "play_radio", "play_sounds") ||
             (name == "music" && args.optString("action") == "resume")
-        val failed = listOf("Couldn't", "None", "Orbit is locked", "Unknown", "No ").any { result.startsWith(it) }
+        val failed = listOf(
+            "Couldn't", "None", "Orbit is locked", "Unknown", "No ",
+            "Impossible", "Aucune", "Aucun", "Orbit est verrouillé", "Inconnu", "Pas de "
+        ).any { result.startsWith(it, ignoreCase = true) }
         if (starting && !failed) {
             runOnUiThread { endAfterReply() }
             return "$result. La conversation se ferme après ta réponse pour qu'elle puisse écouter."

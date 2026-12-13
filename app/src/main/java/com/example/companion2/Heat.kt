@@ -38,9 +38,9 @@ class HeatWatch(private val context: Context) {
     fun describe() = "%.0f°C · %s".format(
         celsius,
         when (level) {
-            0 -> "fine"
-            1 -> "warm, resting (dimmer eyes, fewer face checks)"
-            else -> "hot, sleeping until it cools down"
+            0 -> "normal"
+            1 -> "chaud, au repos (yeux atténués, moins de détections faciales)"
+            else -> "brûlant, en veille jusqu'à refroidissement"
         }
     )
 }
