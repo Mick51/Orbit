@@ -73,7 +73,7 @@ class SpotifyConnect(private val settings: Settings) {
 
     // Spotify sent you back to Orbit with a sign-in code: swap it for keys (on a background thread)
     fun finishSignIn(code: String) {
-        status = "Connecting to Spotify…"
+        status = "Connexion à Spotify…"
         thread(name = "spotify-sign-in") {
             try {
                 val body = FormBody.Builder()
@@ -84,11 +84,11 @@ class SpotifyConnect(private val settings: Settings) {
                     .add("code_verifier", settings.spotifyVerifier)
                     .build()
                 saveTokens(post("https://accounts.spotify.com/api/token", body))
-                status = "✓ Connected to Spotify"
+                status = "✓ Connecté à Spotify"
                 startWatching()
             } catch (e: Exception) {
                 Log.w("Orbit", "Spotify sign-in failed", e)
-                status = "Couldn't connect: ${e.message}"
+                status = "Impossible de se connecter : ${e.message}"
             }
         }
     }
@@ -98,7 +98,7 @@ class SpotifyConnect(private val settings: Settings) {
         settings.spotifyAccess = ""
         settings.spotifyExpires = ""
         playing = false
-        status = "Not connected"
+        status = "Non connecté"
     }
 
     private fun saveTokens(answer: JSONObject) {
@@ -122,7 +122,7 @@ class SpotifyConnect(private val settings: Settings) {
     private fun post(url: String, body: FormBody): JSONObject =
         client.newCall(Request.Builder().url(url).post(body).build()).execute().use { response ->
             val text = response.body?.string().orEmpty()
-            if (!response.isSuccessful) throw IllegalStateException("Spotify said ${response.code}")
+            if (!response.isSuccessful) throw IllegalStateException("Spotify a répondu ${response.code}")
             JSONObject(text)
         }
 
@@ -136,9 +136,9 @@ class SpotifyConnect(private val settings: Settings) {
         client.newCall(request).execute().use { response ->
             val text = response.body?.string().orEmpty()
             when {
-                response.code == 403 -> throw IllegalStateException("Spotify needs Premium for Orbit to control it")
-                response.code == 404 -> throw IllegalStateException("Spotify isn't open on any device")
-                !response.isSuccessful -> throw IllegalStateException("Spotify said ${response.code}")
+                response.code == 403 -> throw IllegalStateException("Spotify nécessite Premium pour qu'Orbit puisse le contrôler")
+                response.code == 404 -> throw IllegalStateException("Spotify n'est ouvert sur aucun appareil")
+                !response.isSuccessful -> throw IllegalStateException("Spotify a répondu ${response.code}")
             }
             return if (text.isBlank()) null else JSONObject(text)
         }
@@ -214,13 +214,13 @@ class SpotifyConnect(private val settings: Settings) {
                     val to = (now + if (action == "louder") 15 else -15).coerceIn(0, 100)
                     api("PUT", "/me/player/volume?volume_percent=$to")
                 }
-                "like" -> return "Liking songs on the computer isn't supported yet (but I'll remember you like it)"
-                else -> return "Unknown action"
+                "like" -> return "L'ajout aux coups de cœur sur l'ordinateur n'est pas encore pris en charge (mais je me rappellerai que tu l'aimes)"
+                else -> return "Action inconnue"
             }
             if (action == "pause") playing = false
-            return "Done on the computer (Spotify): $action"
+            return "Fait sur l'ordinateur (Spotify) : $action"
         } catch (e: Exception) {
-            return e.message ?: "Spotify didn't answer"
+            return e.message ?: "Spotify n'a pas répondu"
         }
     }
 
@@ -238,7 +238,7 @@ class SpotifyConnect(private val settings: Settings) {
                 moody && playlist != null -> JSONObject().put("context_uri", playlist.getString("uri"))
                 track != null -> JSONObject().put("uris", JSONArray().put(track.getString("uri")))
                 playlist != null -> JSONObject().put("context_uri", playlist.getString("uri"))
-                else -> return "Couldn't find \"$query\" on Spotify"
+                else -> return "Impossible de trouver « $query » sur Spotify"
             }
             var target = ""
             if (api("GET", "/me/player") == null) {
@@ -246,15 +246,15 @@ class SpotifyConnect(private val settings: Settings) {
                 val devices = api("GET", "/me/player/devices")?.optJSONArray("devices") ?: JSONArray()
                 val list = (0 until devices.length()).map { devices.getJSONObject(it) }
                 val pick = list.firstOrNull { it.optString("type").equals("Computer", true) } ?: list.firstOrNull()
-                    ?: return "Spotify isn't open on your computer. Open it there, then ask again."
+                    ?: return "Spotify n'est pas ouvert sur ton ordinateur. Ouvre-le là-bas, puis réessaie."
                 target = "?device_id=" + pick.getString("id")
             }
             api("PUT", "/me/player/play$target", body)
             playing = true
             val name = if (body.has("context_uri")) playlist?.optString("name") else track?.optString("name")
-            return "Playing on Spotify: $name"
+            return "Lecture sur Spotify : $name"
         } catch (e: Exception) {
-            return e.message ?: "Spotify didn't answer"
+            return e.message ?: "Spotify n'a pas répondu"
         }
     }
 

@@ -53,7 +53,7 @@ class DeskProblem(message: String) : Exception(message)
 // us instead, and it never leaves the house).
 class DeskLink(private val settings: Settings) {
     // How the connection for agent news is doing (shown in settings; set by AgentBridge)
-    @Volatile var agentState = "Off"
+    @Volatile var agentState = "Désactivé"
 
     private class Answer(val status: Int, val headers: Map<String, String>, val body: ByteArray)
 
@@ -101,18 +101,18 @@ class DeskLink(private val settings: Settings) {
     fun pair(code: String, done: (String) -> Unit) {
         thread(name = "desk-pair") {
             val message = try {
-                "✓ Paired with ${pairNow(code.trim())}"
+                "✓ Appairé avec ${pairNow(code.trim())}"
             } catch (e: DeskProblem) {
                 "✗ ${e.message}"
             } catch (e: Exception) {
-                "✗ Couldn't reach it: ${e.message ?: e.javaClass.simpleName}. Is Orbit Desk running?"
+                "✗ Impossible de le joindre : ${e.message ?: e.javaClass.simpleName}. Orbit Desk est-il en cours d'exécution ?"
             }
             done(message)
         }
     }
 
     private fun pairNow(code: String): String {
-        if (!code.matches(Regex("\\d{6}"))) throw DeskProblem("type the 6-digit code Orbit Desk shows")
+        if (!code.matches(Regex("\\d{6}"))) throw DeskProblem("saisis le code à 6 chiffres affiché par Orbit Desk")
         // A random name for this phone, so the computer can tell paired phones apart
         val deviceId = settings.deskDeviceId.ifBlank {
             DeskCrypto.hex(DeskCrypto.random(16)).also { settings.deskDeviceId = it }
@@ -130,7 +130,7 @@ class DeskLink(private val settings: Settings) {
         )
         when (first.status) {
             200 -> {}
-            404 -> throw DeskProblem("Orbit Desk on the computer is an older version: update Orbit Desk on the computer")
+            404 -> throw DeskProblem("Orbit Desk sur l'ordinateur est une version plus ancienne : mets à jour Orbit Desk sur l'ordinateur")
             else -> throw DeskProblem(problem(first))
         }
         val answer = JSONObject(String(first.body))
@@ -152,7 +152,7 @@ class DeskLink(private val settings: Settings) {
         )
         when (second.status) {
             200 -> {}
-            401 -> throw DeskProblem("the pairing code is wrong")
+            401 -> throw DeskProblem("le code d'appairage est incorrect")
             else -> throw DeskProblem(problem(second))
         }
         val confirmed = JSONObject(String(second.body))
@@ -161,14 +161,14 @@ class DeskLink(private val settings: Settings) {
         // answered, pretending to be it
         if (!MessageDigest.isEqual(deskProof, DeskCrypto.hmac(codeKey, "desk".toByteArray() + transcript))) {
             throw DeskProblem(
-                "the computer couldn't prove it knows the code, so it may not be your computer. " +
-                    "Not paired; try again on your home network"
+                "l'ordinateur n'a pas pu prouver qu'il connaît le code, il s'agit peut-être d'un autre appareil. " +
+                    "Non appairé ; réessaie sur ton réseau domestique"
             )
         }
         settings.deskSecret = b64(secret)
         settings.deskName = confirmed.optString("name").ifBlank { settings.deskName }
         settings.deskCode = ""  // not needed any more (and older versions kept it here)
-        return settings.deskName.ifBlank { "the computer" }
+        return settings.deskName.ifBlank { "l'ordinateur" }
     }
 
     // Checks the connection to the paired computer. Calls back (on a background thread) with a
@@ -181,15 +181,15 @@ class DeskLink(private val settings: Settings) {
                     200 -> {
                         val info = JSONObject(String(answer.body))
                         settings.deskName = info.optString("name")
-                        "✓ Connected to ${settings.deskName}" +
-                            if (info.optBoolean("paused")) " (sharing is paused there)" else ""
+                        "✓ Connecté à ${settings.deskName}" +
+                            if (info.optBoolean("paused")) " (le partage y est en pause)" else ""
                     }
                     else -> "✗ " + problem(answer)
                 }
             } catch (e: DeskProblem) {
                 "✗ ${e.message}"
             } catch (e: Exception) {
-                "✗ Couldn't reach it: ${e.message ?: e.javaClass.simpleName}. Is Orbit Desk running?"
+                "✗ Impossible de le joindre : ${e.message ?: e.javaClass.simpleName}. Orbit Desk est-il en cours d'exécution ?"
             }
             done(message)
         }
@@ -202,7 +202,7 @@ class DeskLink(private val settings: Settings) {
     } catch (e: DeskProblem) {
         Result.failure(e)
     } catch (e: Exception) {
-        Result.failure(Exception("couldn't reach the computer (is Orbit Desk running?)"))
+        Result.failure(Exception("impossible de joindre l'ordinateur (Orbit Desk est-il en cours d'exécution ?)"))
     }
 
     // News from agents on the computer. Orbit Desk holds the request open (about 15 seconds)
@@ -228,13 +228,13 @@ class DeskLink(private val settings: Settings) {
                 }
                 Result.success(AgentBatch(events, json.optLong("next", since), json.optString("boot")))
             }
-            404 -> Result.failure(Exception("Orbit Desk on the computer is an older version: update it"))
+            404 -> Result.failure(Exception("Orbit Desk sur l'ordinateur est une version plus ancienne : mets-le à jour"))
             else -> Result.failure(Exception(problem(answer)))
         }
     } catch (e: DeskProblem) {
         Result.failure(e)
     } catch (e: Exception) {
-        Result.failure(Exception("couldn't reach the computer (is Orbit Desk running?)"))
+        Result.failure(Exception("impossible de joindre l'ordinateur (Orbit Desk est-il en cours d'exécution ?)"))
     }
 
     private fun problem(answer: Answer): String {
@@ -246,11 +246,11 @@ class DeskLink(private val settings: Settings) {
         return when {
             // What Orbit Desk before pairing (version 2) says to a request without its code
             answer.status == 401 && error == "wrong pairing code" ->
-                "Orbit Desk on the computer is an older version: update Orbit Desk on the computer"
-            answer.status == 401 -> error.ifBlank { "not paired: tap Pair again" }
-            answer.status == 423 -> "sharing is paused on the computer"
-            answer.status == 429 -> "too many wrong codes; wait a minute"
-            else -> error.ifBlank { "the computer answered ${answer.status}" }
+                "Orbit Desk sur l'ordinateur est une version plus ancienne : mets à jour Orbit Desk sur l'ordinateur"
+            answer.status == 401 -> error.ifBlank { "non appairé : appuie à nouveau sur Appairer" }
+            answer.status == 423 -> "le partage est en pause sur l'ordinateur"
+            answer.status == 429 -> "trop de codes incorrects ; attends une minute"
+            else -> error.ifBlank { "l'ordinateur a répondu ${answer.status}" }
         }
     }
 
@@ -262,8 +262,8 @@ class DeskLink(private val settings: Settings) {
         if (secret.isBlank()) {
             // A code but no secret: paired the old way, before Orbit Desk version 3
             throw DeskProblem(
-                if (settings.deskCode.isNotBlank()) "Orbit Desk was updated: tap Pair again"
-                else "not paired yet: type the code Orbit Desk shows and tap Pair"
+                if (settings.deskCode.isNotBlank()) "Orbit Desk a été mis à jour : appuie à nouveau sur Appairer"
+                else "pas encore appairé : saisis le code affiché par Orbit Desk et appuie sur Appairer"
             )
         }
         val key = unb64(secret)
@@ -282,7 +282,7 @@ class DeskLink(private val settings: Settings) {
             readTimeoutMs
         )
         if (answer.status != 200) return answer
-        val notTrusted = "the computer's answer didn't check out (changed on the way?), so it was ignored"
+        val notTrusted = "la réponse de l'ordinateur n'a pas pu être vérifiée (modifiée en cours de route ?), elle a été ignorée"
         if (answer.headers["x-orbit-enc"] != "1") throw DeskProblem(notTrusted)
         val plain = try {
             DeskCrypto.open(encKey, answer.body, sig.toByteArray())
@@ -305,7 +305,7 @@ class DeskLink(private val settings: Settings) {
         val address = settings.deskAddress.trim()
         val host = address.substringBefore(':')
         val port = address.substringAfter(':', "").toIntOrNull() ?: DESK_PORT
-        if (host.isBlank()) throw DeskProblem("no computer address yet: tap Find my computer")
+        if (host.isBlank()) throw DeskProblem("pas encore d'adresse d'ordinateur : appuie sur Trouver mon ordinateur")
         Socket().use { socket ->
             socket.connect(InetSocketAddress(host, port), 3000)
             socket.soTimeout = readTimeoutMs
@@ -327,14 +327,14 @@ class DeskLink(private val settings: Settings) {
                 val n = input.read(buffer)
                 if (n < 0) break
                 all.write(buffer, 0, n)
-                if (all.size() > 12_000_000) throw IllegalStateException("answer too big")
+                if (all.size() > 12_000_000) throw IllegalStateException("réponse trop volumineuse")
             }
             val bytes = all.toByteArray()
             val split = indexOf(bytes, "\r\n\r\n".toByteArray())
-            if (split < 0) throw IllegalStateException("odd answer from the computer")
+            if (split < 0) throw IllegalStateException("réponse étrange de l'ordinateur")
             val lines = String(bytes, 0, split).lines()
             val status = lines.first().split(" ").getOrNull(1)?.toIntOrNull()
-                ?: throw IllegalStateException("odd answer from the computer")
+                ?: throw IllegalStateException("réponse étrange de l'ordinateur")
             val answerHeaders = lines.drop(1).filter { ':' in it }.associate {
                 it.substringBefore(':').trim().lowercase() to it.substringAfter(':').trim()
             }
@@ -354,7 +354,7 @@ class DeskLink(private val settings: Settings) {
     private fun unb64(text: String): ByteArray = try {
         Base64.getDecoder().decode(text)
     } catch (e: IllegalArgumentException) {
-        throw DeskProblem("odd answer from the computer")
+        throw DeskProblem("réponse étrange de l'ordinateur")
     }
 }
 

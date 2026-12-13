@@ -397,9 +397,8 @@ class MainActivity : ComponentActivity() {
         // Turning to look at the computer screen needs the neck and a saved screen spot
         gemini.screenProblem = {
             when {
-                !settings.neckOn || !neck.link.connected -> "your neck isn't connected, so you can't turn to the screen"
-                !settings.screenSpotSet -> "you don't know where their screen is yet; offer to " +
-                    "look for it (find_screen)"
+                !settings.neckOn || !neck.link.connected -> "ton cou n'est pas connecté, tu ne peux donc pas te tourner vers l'écran"
+                !settings.screenSpotSet -> "tu ne sais pas encore où se trouve son écran ; propose de le chercher (find_screen)"
                 else -> null
             }
         }
@@ -529,7 +528,7 @@ class MainActivity : ComponentActivity() {
                 when {
                     gemini.tell(message) -> {}
                     gemini.hasKey() -> gemini.start(greet = message)
-                    else -> gemini.status = problem ?: "Found your screen"
+                    else -> gemini.status = problem ?: "Ton écran a été trouvé"
                 }
             }
         }
@@ -565,14 +564,14 @@ class MainActivity : ComponentActivity() {
         if (now - people.currentAt > 20_000 || settings.messagesFor(here).isEmpty()) return
         lastDelivery = now
         val list = settings.takeMessages(here)
-        val text = "($here is here, and there are messages for them. Greet them by name and pass these on " +
-            "now, naturally (who from, roughly when): " + list.joinToString(" ") { "From ${it.from}: \"${it.text}\"." } + ")"
+        val text = "($here est là, et il y a des messages pour cette personne. Salue-la par son nom et transmets-lui ces messages maintenant, naturellement (de qui, à peu près quand) : " +
+            list.joinToString(" ") { "De ${it.from} : « ${it.text} »." } + ")"
         if (!gemini.tell(text)) gemini.start(greet = text)
     }
 
     private fun hourMinute(at: Long): String =
         java.time.Instant.ofEpochMilli(at).atZone(java.time.ZoneId.systemDefault()).toLocalTime()
-            .format(java.time.format.DateTimeFormatter.ofPattern("h:mm a", java.util.Locale.US))
+            .format(java.time.format.DateTimeFormatter.ofPattern("HH:mm", java.util.Locale.FRENCH))
 
     // Lets Orbit finish its goodnight or goodbye before acting (gives up after 8 seconds)
     private fun afterSpeaking(action: () -> Unit) {
@@ -724,7 +723,7 @@ class MainActivity : ComponentActivity() {
         gemini.showExpression(if (focusDone) "celebrate" else "alert")
         if (focusDone) {
             settings.focusUntil = ""
-            settings.addMoment("Finished a focus session")
+            settings.addMoment("Fin d'une session de concentration")
         }
         val message = if (focusDone) FOCUS_DONE else reminderDue(what)
         when {
@@ -1170,7 +1169,7 @@ class MainActivity : ComponentActivity() {
         // Nothing playing? Mention what they usually focus to, so Orbit can offer to put it on
         if (!player.playing && settings.musicMemory) {
             player.focusFavourite()?.let {
-                gemini.tell("(They often listen to $it while focusing. Offer, in a few words, to put it on.)")
+                gemini.tell("(Elle écoute souvent $it pendant qu'elle se concentre. Propose-lui en quelques mots de le lancer.)")
             }
         }
     }
@@ -1196,7 +1195,7 @@ class MainActivity : ComponentActivity() {
             val until = event.start - now
             if (until in 1..10 * 60_000L) {
                 eventsWarned.add(event.id)
-                settings.addReminder(event.start, "${event.title} (starting now)")
+                settings.addReminder(event.start, "${event.title} (commence maintenant)")
             }
         }
     }
@@ -1222,10 +1221,10 @@ class MainActivity : ComponentActivity() {
             LocalTime.now().hour in 5..11
         ) {
             settings.lastWeatherHello = today
-            text += " After your hello, check get_weather once and mention today's weather in one short sentence."
+            text += " Après ton bonjour, vérifie get_weather une fois et mentionne la météo du jour en une courte phrase."
         }
         // Who's there (if it knows their face)
-        people.current?.let { name -> text += " It's $name." }
+        people.current?.let { name -> text += " C'est $name." }
         // Their birthday: a happy birthday, once
         if (settings.occasion() == "birthday" && settings.lastBirthdayWish != today) {
             settings.lastBirthdayWish = today
@@ -1235,8 +1234,7 @@ class MainActivity : ComponentActivity() {
         val events = calendar.describeToday()
         if (events.isNotEmpty() && settings.lastCalendarMorning != today && LocalTime.now().hour < 12) {
             settings.lastCalendarMorning = today
-            return "$text After your hello, in one short sentence, tell them what's on today " +
-                "(how many things, and the first one). Today: ${events.joinToString("; ")})"
+            return "$text Après ton bonjour, en une phrase courte, dis-lui ce qui est prévu aujourd'hui (combien d'événements et le premier). Aujourd'hui : ${events.joinToString("; ")})"
         }
         // A friendship milestone (a week, a month, 100 days, a year…) gets mentioned once
         val days = settings.daysKnown()
@@ -1486,7 +1484,7 @@ class MainActivity : ComponentActivity() {
         val link = intent?.data ?: return
         if (link.scheme == "orbit" && link.host == "spotify") {
             val code = link.getQueryParameter("code")
-            if (code != null) player.spotify.finishSignIn(code) else player.spotify.status = "Spotify sign-in was cancelled"
+            if (code != null) player.spotify.finishSignIn(code) else player.spotify.status = "Connexion à Spotify annulée"
             showSettings = true
         }
     }

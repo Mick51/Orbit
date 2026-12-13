@@ -194,7 +194,7 @@ fun OrbitPage(
     val pending = settings.reminderList()
     if (pending.isNotEmpty()) {
         SettingTitle("Rappels et minuteurs", "Définis à la voix. À l'heure prévue, $name sonne et te le dit.")
-        val clock = java.time.format.DateTimeFormatter.ofPattern("EEE h:mm a")
+        val clock = java.time.format.DateTimeFormatter.ofPattern("EEE HH:mm", java.util.Locale.FRENCH)
         pending.forEach { reminder ->
             val time = java.time.Instant.ofEpochMilli(reminder.first).atZone(java.time.ZoneId.systemDefault())
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -258,7 +258,10 @@ fun OrbitPage(
             SettingTitle("Mots de réveil", "Sépare-les par des virgules, comme \"orbit, orby\".")
             OutlinedTextField(
                 value = settings.wakePhrase,
-                onValueChange = { settings.wakePhrase = it },
+                onValueChange = {
+                    settings.wakePhrase = it
+                    wake.prepare()
+                },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
@@ -289,7 +292,7 @@ private fun WakeWordCheck(wake: WakeWord) {
             val now = System.currentTimeMillis()
             wakeCheck = when {
                 now - wake.lastWakeAt < 3000 -> "✓ Entendu !"
-                !wakeStatus.startsWith("Ready") -> ""
+                !wakeStatus.startsWith("Prêt") -> ""
                 now - wake.lastSoundAt > 2000 -> "Aucun son ne lui parvient (le micro est-il autorisé ?)"
                 wake.lastHeard.isEmpty() -> "À l'écoute… essaie de le dire maintenant"
                 else -> "Dernier mot entendu : \"${wake.lastHeard}\""
@@ -390,7 +393,7 @@ private fun WeatherSettings(settings: Settings, weather: Weather) {
         Spacer(Modifier.width(8.dp))
         Button(onClick = {
             result = "Recherche…"
-            kotlin.concurrent.thread { result = weather.setTown(town).substringBefore(". Use") }
+            kotlin.concurrent.thread { result = weather.setTown(town).substringBefore(". Utilise") }
         }, enabled = town.isNotBlank()) { Text("Enregistrer") }
     }
     if (result.isNotEmpty()) Text(result, color = Accent, fontSize = 14.sp)
@@ -1044,7 +1047,7 @@ fun LearnMyVoice(settings: Settings, wake: WakeWord, name: String) {
             delay(200)
         }
     }
-    val custom = settings.earThreshold < STANDARD_EAR_THRESHOLD
+    val custom = settings.earThreshold < 0.30f
     SettingTitle(
         "Apprends-lui ta voix",
         "Dis « ${settings.wakePhrase.split(",").first().trim().replaceFirstChar { it.uppercase() }} » " +
@@ -1075,7 +1078,7 @@ fun LearnMyVoice(settings: Settings, wake: WakeWord, name: String) {
             }) { Text(if (custom) "Apprends-lui encore" else "Démarrer") }
             if (custom) {
                 OutlinedButton(onClick = {
-                    settings.earThreshold = STANDARD_EAR_THRESHOLD
+                    settings.earThreshold = 0.30f
                     result = "Retour au réglage standard."
                 }) { Text("Réinitialiser") }
             }

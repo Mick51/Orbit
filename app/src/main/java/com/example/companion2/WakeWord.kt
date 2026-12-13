@@ -21,19 +21,19 @@ import org.vosk.Model
 import org.vosk.Recognizer
 
 // Vosk's small speech model (free, offline). Downloaded once, on first use.
-const val WAKE_MODEL_NAME = "vosk-model-small"
+const val WAKE_MODEL_NAME = "vosk-model-small-fr-0.22"
 const val WAKE_MODEL_URL = "https://alphacephei.com/vosk/models/$WAKE_MODEL_NAME.zip"
 
 // Some wake words aren't in the speech model's dictionary, or it tends to hear them as two
 // words, so they're listened for as the everyday words they sound like
-private val ORBY = listOf("or be", "or bee", "orb e", "or b", "orbi", "orbie", "or bis", "au rugby")
+private val ORBY_FR = listOf("or bis", "or bi", "au rugby", "hors bi", "orbite", "orbites", "or", "bis")
 private val SOUNDS_LIKE = mapOf(
-    "orby" to ORBY,
-    "orbie" to ORBY,
-    "orbee" to ORBY,
-    "orbi" to ORBY,
-    "orbit" to listOf("orbit", "or bit", "orb it", "orbi", "orbite", "orbites"),
-    "orbite" to listOf("orbite", "orbites", "orbit", "orbi")
+    "orby" to ORBY_FR,
+    "orbie" to ORBY_FR,
+    "orbee" to ORBY_FR,
+    "orbi" to ORBY_FR,
+    "orbit" to listOf("orbite", "orbites", "or bis", "or bi", "au rugby"),
+    "orbite" to listOf("orbite", "orbites", "or bis", "or bi")
 )
 
 // Helper to normalize text (lowercase and remove accents) for robust Vosk matching
@@ -120,7 +120,7 @@ class WakeWord(private val context: Context, private val settings: Settings) {
             }
         }
         if (model != null) {
-            status = "Prêt · dis « ${settings.wakePhrase.trim()} »"
+            status = "Prêt (vocal FR) · dis « ${settings.wakePhrase.trim()} »"
             return
         }
         if (preparing) return
@@ -131,7 +131,7 @@ class WakeWord(private val context: Context, private val settings: Settings) {
                 status = "Chargement du modèle vocal…"
                 LibVosk.setLogLevel(LogLevel.WARNINGS)
                 model = Model(File(modelDir, WAKE_MODEL_NAME).absolutePath)
-                status = "Prêt · dis « ${settings.wakePhrase.trim()} »"
+                status = "Prêt (vocal FR) · dis « ${settings.wakePhrase.trim()} »"
             } catch (e: Exception) {
                 Log.e("Orbit", "Wake word setup failed", e)
                 status = "Impossible de configurer le mot de réveil : ${e.message ?: e.javaClass.simpleName}"

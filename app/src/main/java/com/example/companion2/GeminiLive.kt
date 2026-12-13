@@ -1148,12 +1148,11 @@ class GeminiLive(
             }
             val recent = settings.journalNotes().takeLast(5)
             if (recent.isNotEmpty()) {
-                append(" Your recent journal:")
+                append(" Ton journal récent :")
                 recent.forEach { append("\n- $it") }
             }
             append(
-                "\nWhen it fits, or when asked what you've been up to, share something from it in " +
-                    "a sentence or two, like a friend would. Don't take over the conversation with it."
+                "\nQuand l'occasion s'y prête, ou si on te demande ce que tu as fait récemment, partage un élément de ton journal en une ou deux phrases, comme le ferait un ami. N'accapare pas la conversation avec ça."
             )
         }
     }
@@ -1200,7 +1199,7 @@ class GeminiLive(
     // NON_BLOCKING means it keeps talking while the eyes act it out.
     private fun expressTool() = JSONObject()
         .put("name", "express")
-        .put("description", "Show a feeling or gesture with your eyes. Silent: never say the expression's name out loud.")
+        .put("description", "Montre une émotion ou un geste avec tes yeux. Silencieux : ne prononce jamais le nom de l'expression à voix haute.")
         .put(
             "parameters", JSONObject()
                 .put("type", "object")
@@ -1224,7 +1223,7 @@ class GeminiLive(
             if (warm) return  // connected early: waits quietly to see if its name comes
             retries = 0
             lastActivity = System.currentTimeMillis()
-            status = "Listening… (tap to end)"
+            status = "À l'écoute… (touche pour arrêter)"
             greeting?.let {
                 say(webSocket, it)
                 greeting = null
@@ -1492,22 +1491,22 @@ class GeminiLive(
         val tilting = down && canLookDown()
         // eyes widen (or look down): a visible sign it's taking a photo
         if (down) showExpression("looking_down", 4000) else showExpression("looking")
-        status = "Looking…"
+        status = "Je regarde…"
         val askCamera = onLook
         if (askCamera == null) {
-            answerLook(webSocket, call, "Your camera isn't available right now.")
+            answerLook(webSocket, call, "Ta caméra n'est pas disponible pour le moment.")
             return
         }
         val takePhoto = {
             askCamera(true) { photo ->
                 if (webSocket != socket) return@askCamera  // the conversation ended meanwhile
                 val what = when {
-                    tilting -> "with your head tilted down toward their desk"
-                    down -> "straight ahead (you have no neck to tilt down, so the desk may not be in it)"
-                    else -> "straight ahead, at them"
+                    tilting -> "avec la tête inclinée vers son bureau"
+                    down -> "droit devant (tu n'as pas de cou pour incliner la tête vers le bas, le bureau n'est donc peut-être pas visible)"
+                    else -> "droit devant, vers la personne"
                 }
                 // The photo goes into the conversation first, then the answer that it's there
-                if (photo != null) showPhoto(webSocket, photo, "This is the photo you just took with your camera, $what.")
+                if (photo != null) showPhoto(webSocket, photo, "Voici la photo que tu viens de prendre avec ta caméra, $what.")
                 val result = if (photo == null) {
                     "Tu n'as pas pu prendre de photo : ta caméra n'est pas disponible en ce moment. Dis à la personne " +
                         "que tu ne peux pas voir pour le moment. Ne décris rien."
@@ -1545,7 +1544,7 @@ class GeminiLive(
             return
         }
         screenProblem()?.let { problem ->
-            answerLook(webSocket, call, "You can't look at the screen right now: $problem. Tell them briefly.", "look_at_screen")
+            answerLook(webSocket, call, "Tu ne peux pas regarder l'écran pour le moment : $problem. Dis-le brièvement.", "look_at_screen")
             return
         }
         val askCamera = onScreenPhoto

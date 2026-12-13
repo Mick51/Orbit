@@ -110,9 +110,9 @@ class OrbitAudio(private val context: Context) {
             if (found.isEmpty()) found += search("tag=${Uri.encode(words.trim())}")
         } catch (e: Exception) {
             Log.w("Orbit", "Radio search failed", e)
-            if (found.isEmpty()) return "Couldn't reach the radio directory (is the internet on?)"
+            if (found.isEmpty()) return "Impossible d'accéder à l'annuaire des radios (Internet est-il activé ?)"
         }
-        if (found.isEmpty()) return "Couldn't find a radio station for \"$what\". Try a genre, like jazz or lofi."
+        if (found.isEmpty()) return "Impossible de trouver une station de radio pour « $what ». Essaie un genre comme le jazz ou le lofi."
         stations = found.distinctBy { it.second }
         stationIndex = 0
         started = null
@@ -125,9 +125,9 @@ class OrbitAudio(private val context: Context) {
         while (started == null && System.currentTimeMillis() < giveUpAt) Thread.sleep(200)
         val kindOfMusic = if (mood.isEmpty()) what else mood
         return when (started) {
-            true -> "Playing $title (internet radio, $kindOfMusic)"
-            false -> "None of the radio stations would play just now (the internet may be slow). Say so briefly."
-            null -> "Starting $title (internet radio, $kindOfMusic); it may take a few seconds to begin"
+            true -> "Lecture de $title (radio web, $kindOfMusic)"
+            false -> "Aucune station de radio n'a pu être lue pour le moment (Internet est peut-être lent). Dis-le brièvement."
+            null -> "Démarrage de $title (radio web, $kindOfMusic) ; cela peut prendre quelques secondes"
         }
     }
 
@@ -252,7 +252,7 @@ class OrbitAudio(private val context: Context) {
             val mine = ++generation
             thread(name = "soundscape") { synthesize(wanted, mine) }
         }
-        return "Playing $wanted (made by Orbit, no internet needed)"
+        return "Lecture de $wanted (créé par Orbit, pas besoin d'Internet)"
     }
 
     private fun stopSoundscape() {

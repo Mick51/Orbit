@@ -8,7 +8,7 @@ import kotlin.math.sqrt
 // was (0 to 1) and keeps the recording on the phone. Then it sets how sure the ear must be to
 // answer YOU: lower if your "Orby" scores lower than the voices it was trained on, never lower
 // than a safe floor (so other sounds still don't wake it) and never higher than the standard.
-const val STANDARD_EAR_THRESHOLD = 0.5f
+const val STANDARD_EAR_THRESHOLD = 0.35f
 const val LOWEST_EAR_THRESHOLD = 0.15f
 const val TRAINING_TAKES = 10
 

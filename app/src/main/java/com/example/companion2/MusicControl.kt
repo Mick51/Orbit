@@ -32,7 +32,7 @@ class MusicListener : NotificationListenerService()
 
 // The music apps Orbit knows by name ("" = whichever is around)
 val MUSIC_APPS = listOf(
-    Triple("", "Any", null as String?),
+    Triple("", "N'importe laquelle", null as String?),
     Triple("spotify", "Spotify", "com.spotify.music"),
     Triple("youtube", "YouTube Music", "com.google.android.apps.youtube.music"),
     Triple("amazon", "Amazon Music", "com.amazon.mp3"),
@@ -212,9 +212,9 @@ class MusicControl(private val context: Context, private val settings: Settings)
                 "resume" -> orbit.resume()
                 "next" -> orbit.next()
                 "previous" -> orbit.next(back = true)
-                "like" -> return "Noted: they like ${orbit.title}"
+                "like" -> return "C'est noté : tu aimes ${orbit.title}"
             }
-            return "Done: $action (${orbit.title})"
+            return "Fait : $action (${orbit.title})"
         }
         if (onComputer()) return spotify.control(action)
         val c = controller
@@ -229,9 +229,9 @@ class MusicControl(private val context: Context, private val settings: Settings)
                 repeat(2) { audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, way, 0) }
             }
             "like" -> return like()
-            else -> return "Unknown action"
+            else -> return "Action inconnue"
         }
-        return "Done: $action"
+        return "Fait : $action"
     }
 
     // The same, from a tap or gesture (Spotify answers over the internet, so not on the screen's thread)
@@ -258,13 +258,13 @@ class MusicControl(private val context: Context, private val settings: Settings)
 
     // 👍: "like" the song, if the music app offers a like/heart/save button
     private fun like(): String {
-        val c = controller ?: return "No music app to like it in"
+        val c = controller ?: return "Aucune application de musique pour l'aimer"
         val action = c.playbackState?.customActions?.firstOrNull { a ->
             val words = (a.action + " " + a.name).lowercase()
             listOf("like", "heart", "thumb", "favo", "save", "add").any { it in words } && "dislike" !in words
-        } ?: return "The music app doesn't let Orbit like songs (but I'll remember you like it)"
+        } ?: return "L'application de musique ne permet pas à Orbit d'aimer des morceaux (mais je me rappellerai que tu l'aimes)"
         c.transportControls.sendCustomAction(action, null)
-        return "Liked it in ${appName.ifBlank { "the music app" }}"
+        return "Aimé dans ${appName.ifBlank { "l'application de musique" }}"
     }
 
     // "Play some jazz": plays music matching the search. Returns what happened, for Gemini to say.
@@ -280,7 +280,7 @@ class MusicControl(private val context: Context, private val settings: Settings)
         }.firstOrNull { wanted == null || it.packageName == wanted }
         if (open != null && query.isNotBlank()) {
             open.transportControls.playFromSearch(query, Bundle())
-            return "Asked ${label(open.packageName)} to play \"$query\""
+            return "Demande envoyée à ${label(open.packageName)} de jouer « $query »"
         }
         // Otherwise open the music app with the search; it comes to the front for a moment
         val intent = Intent(MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH)
@@ -295,10 +295,10 @@ class MusicControl(private val context: Context, private val settings: Settings)
         if (target != null) intent.setPackage(target)
         if (target == null || intent.resolveActivity(context.packageManager) == null) {
             // No music app: the radio can still play something like it
-            return orbit.playRadio(query) + ". (No music app is set up, so it's the radio: it can't pick specific songs.)"
+            return orbit.playRadio(query) + ". (Aucune application de musique n'est configurée, c'est donc la radio : elle ne peut pas choisir de morceaux spécifiques.)"
         }
         orbit.stop()
-        if (settings.pinned) return "Orbit is locked on screen, so it can't open the music app. Open it once first."
+        if (settings.pinned) return "Orbit est verrouillé à l'écran, il ne peut donc pas ouvrir l'application de musique. Ouvre-la d'abord une fois."
         return try {
             context.startActivity(intent)
             // ...then come back to the eyes (Android allows this when "Display over other apps" is on)
@@ -311,9 +311,9 @@ class MusicControl(private val context: Context, private val settings: Settings)
                 } catch (_: Exception) {
                 }
             }, 4000)
-            "Opening the music app to play \"$query\""
+            "Ouverture de l'application de musique pour jouer « $query »"
         } catch (e: Exception) {
-            "Couldn't open the music app: ${e.message}"
+            "Impossible d'ouvrir l'application de musique : ${e.message}"
         }
     }
 
@@ -330,12 +330,12 @@ class MusicControl(private val context: Context, private val settings: Settings)
     }
 
     fun describe(): String = when {
-        ownAudio() && orbit.playing -> "Playing ${if (orbit.kind == "radio") "internet radio" else "Orbit's soundscape"}: ${orbit.title}"
-        ownAudio() -> "Paused: ${orbit.title}"
-        spotify.playing -> "Playing on the computer (Spotify): \"${spotify.title}\" by ${spotify.artist}"
-        phonePlaying && title.isNotBlank() -> "Playing on the phone ($appName): \"$title\" by $artist"
-        title.isNotBlank() -> "Paused: \"$title\" by $artist ($appName)"
-        else -> "Nothing is playing"
+        ownAudio() && orbit.playing -> "Lecture de ${if (orbit.kind == "radio") "la radio web" else "l'ambiance sonore d'Orbit"} : ${orbit.title}"
+        ownAudio() -> "En pause : ${orbit.title}"
+        spotify.playing -> "Lecture sur l'ordinateur (Spotify) : « ${spotify.title} » par ${spotify.artist}"
+        phonePlaying && title.isNotBlank() -> "Lecture sur le téléphone ($appName) : « $title » par $artist"
+        title.isNotBlank() -> "En pause : « $title » par $artist ($appName)"
+        else -> "Rien n'est en cours de lecture"
     }
 
     // ---- Quieter while you talk ----
@@ -393,10 +393,10 @@ class MusicControl(private val context: Context, private val settings: Settings)
     fun sleepTimer(minutes: Double): String {
         if (minutes <= 0) {
             cancelSleepTimer()
-            return "Sleep timer off"
+            return "Minuteur de sommeil désactivé"
         }
         stopAt = System.currentTimeMillis() + (minutes * 60_000).toLong()
-        return "The music will fade out and stop in ${minutes.toInt()} minutes"
+        return "La musique va s'atténuer et s'arrêter dans ${minutes.toInt()} minutes"
     }
 
     private fun cancelSleepTimer() {
@@ -441,12 +441,12 @@ class MusicControl(private val context: Context, private val settings: Settings)
         if (plays.size < 5) return ""
         fun top(list: List<List<String>>) = list.filter { it[4].isNotBlank() }
             .groupingBy { it[4] }.eachCount().entries.sortedByDescending { it.value }.take(3).map { it.key }
-        val parts = mutableListOf("Music they play most: ${top(plays).joinToString()}.")
+        val parts = mutableListOf("Musiques les plus écoutées : ${top(plays).joinToString()}.")
         top(plays.filter { it[2] == "1" }).takeIf { it.isNotEmpty() }?.let {
-            parts += "While focusing they often play ${it.joinToString()}."
+            parts += "Pendant les sessions de concentration, l'écoute fréquente est : ${it.joinToString()}."
         }
-        top(plays.filter { (it[1].toIntOrNull() ?: 12) < 12 }).firstOrNull()?.let { parts += "In the mornings: $it." }
-        top(plays.filter { (it[1].toIntOrNull() ?: 0) >= 18 }).firstOrNull()?.let { parts += "In the evenings: $it." }
+        top(plays.filter { (it[1].toIntOrNull() ?: 12) < 12 }).firstOrNull()?.let { parts += "Le matin : $it." }
+        top(plays.filter { (it[1].toIntOrNull() ?: 0) >= 18 }).firstOrNull()?.let { parts += "Le soir : $it." }
         return parts.joinToString(" ")
     }
 

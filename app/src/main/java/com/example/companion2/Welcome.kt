@@ -75,7 +75,7 @@ fun Welcome(settings: Settings, gemini: GeminiLive, onDone: () -> Unit) {
         ),
         Step(
             "Tout est prêt !",
-            "Touche mes yeux pour parler, ou dis juste \"Hey Orby\". Double-touche pour me mettre en veille, et " +
+            "Touche mes yeux pour parler, ou dis juste « Orby » ou « Orbit ». Double-touche pour me mettre en veille, et " +
                 "reste appuyé pour les réglages.",
             next = "Dire bonjour"
         )

@@ -83,16 +83,16 @@ class Neck(
         if (tracker.seesFace()) {
             val x = tracker.rawX
             val side = when {
-                abs(x) < 0.25f -> "right in front of you"
-                x < 0f -> "in view, a little off to one side"
-                else -> "in view, a little off to the other side"
+                abs(x) < 0.25f -> "juste en face de toi"
+                x < 0f -> "en vue, un peu sur un côté"
+                else -> "en vue, un peu de l'autre côté"
             }
-            return "Yes: you can see a face right now, $side."
+            return "Oui : tu peux voir un visage en ce moment, $side."
         }
-        if (tracker.lastSeen == 0L) return "No: you can't see anyone right now, and haven't since you started."
+        if (tracker.lastSeen == 0L) return "Non : tu ne peux voir personne actuellement, et tu n'as vu personne depuis le démarrage."
         val seconds = (System.currentTimeMillis() - tracker.lastSeen) / 1000
-        val ago = if (seconds < 90) "$seconds seconds ago" else "${seconds / 60} minutes ago"
-        return "No: you can't see anyone right now (you last saw a face $ago)."
+        val ago = if (seconds < 90) "il y a $seconds secondes" else "il y a ${seconds / 60} minutes"
+        return "Non : tu ne peux voir personne actuellement (tu as vu un visage pour la dernière fois $ago)."
     }
 
     // The head's pose without expressions, eased toward wherever it's aiming
@@ -151,21 +151,21 @@ class Neck(
         gentle = false
         // Where to aim, and how quickly to get there (per second)
         val (targetPan, targetTilt, rate) = when {
-            holdStill -> { doing = "holding straight ahead"; Triple(0f, 0f, 2f) }
-            manualAim != null -> { doing = "aiming by hand"; Triple(manualAim!!.first, manualAim!!.second, 3f) }
+            holdStill -> { doing = "maintien droit devant"; Triple(0f, 0f, 2f) }
+            manualAim != null -> { doing = "visée manuelle"; Triple(manualAim!!.first, manualAim!!.second, 3f) }
             // Looking at the computer screen: turn to where you showed it the screen
             gemini.expression()?.first == "looking_screen" -> {
-                doing = "looking at your screen"
+                doing = "regarde ton écran"
                 Triple(settings.screenPan, settings.screenTilt, 4f)
             }
             // Looking at the desk for a photo: tilt right down, quickly
-            gemini.expression()?.first == "looking_down" -> { doing = "looking down at the desk"; Triple(aimPan, settings.tiltDown, 4f) }
+            gemini.expression()?.first == "looking_down" -> { doing = "regarde le bureau vers le bas"; Triple(aimPan, settings.tiltDown, 4f) }
             // Privacy sleep: turned away and looking down, so it's clearly not watching
-            mood == Mood.ASLEEP && privacy -> { doing = "privacy: turned away"; gentle = true; Triple(range * 0.6f, settings.tiltDown, 1.6f) }
+            mood == Mood.ASLEEP && privacy -> { doing = "confidentialité : détourné"; gentle = true; Triple(range * 0.6f, settings.tiltDown, 1.6f) }
             // Ordinary sleep: head gently bowed and breathing (a slow nod every 5 seconds, with
             // the eyes), drifting sleepily toward you if you're there, like a dozing pet
             mood == Mood.ASLEEP -> {
-                doing = "asleep"
+                doing = "endormi"
                 gentle = true
                 val breath = sin((now % 5000L) / 5000f * 2f * PI.toFloat())
                 val toward = if (tracker.seesFace()) aimPan + beyond(tracker.rawX, 0.2f) * HALF_VIEW_X * 0.25f else aimPan * 0.7f
@@ -173,17 +173,17 @@ class Neck(
             }
             // Dozing: head low, drifting very slowly (like the eyes)
             mood == Mood.DOZING -> {
-                doing = "dozing"
+                doing = "en somnolence"
                 gentle = true
                 val t = (now % 10_000_000L) / 1000f
                 Triple(sin(t * 0.05f) * range * 0.4f, settings.tiltDown * 0.5f, lerp(1.2f, 0.5f, settling))
             }
             // Asked to look somewhere ("look to your left"): hold there for a while
-            voiceAim != null -> { doing = "looking where you asked"; Triple(voiceAim!!.first, voiceAim!!.second, 2.5f) }
+            voiceAim != null -> { doing = "regarde où tu as demandé"; Triple(voiceAim!!.first, voiceAim!!.second, 2.5f) }
             // Looking for you ("face me", but you're out of view): first a bit further the way you
             // were last seen, then a slow sweep across to the other side
             now < searchUntil && !tracker.seesFace() -> {
-                doing = "looking for you"
+                doing = "te cherche du regard"
                 val t = (now - searchStart) / 1000f
                 val first = (searchFrom + searchDir * 25f).coerceIn(-range, range)
                 val pan = if (t < 2f) first else first + (-searchDir * range - first) * ((t - 2f) / 7f).coerceAtMost(1f)
@@ -193,12 +193,12 @@ class Neck(
             tracker.seesFace() -> watch(now, range)
             // Just lost you (you turned away, or moved fast): wait a moment, then look the way you went
             tracker.lastSeen != 0L && sinceFace < 2500 -> {
-                doing = "lost you a moment ago: waiting"
+                doing = "t'a perdu de vue il y a un instant : en attente"
                 gentle = true
                 Triple(lostPan, lostTilt, 1.5f)
             }
             tracker.lastSeen != 0L && sinceFace < 7000 && abs(lastFaceX) > 0.25f -> {
-                doing = "looking the way you went"
+                doing = "regarde dans la direction où tu es parti"
                 gentle = true
                 Triple((lostPan + sign(lastFaceX) * 25f).coerceIn(-range, range), lostTilt, 1.4f)
             }
@@ -210,7 +210,7 @@ class Neck(
                     motionPan = (pastPan + tracker.motionX * HALF_VIEW_X * 0.8f).coerceIn(-range, range)
                     motionTilt = (pastTilt + tracker.motionY * HALF_VIEW_Y * 0.6f).coerceIn(-settings.tiltUp, settings.tiltDown)
                 }
-                doing = "something moved: having a look"
+                doing = "quelque chose a bougé : jette un coup d'œil"
                 gentle = true
                 Triple(motionPan, motionTilt, 2f)
             }
@@ -360,12 +360,12 @@ class Neck(
             nextGlance = glanceUntil + if (near) Random.nextLong(45_000, 120_000) else Random.nextLong(12_000, 30_000)
         }
         if (now < glanceUntil && !talking) {
-            doing = "glancing about (it'll look back at you)"
+            doing = "jette un coup d'œil autour (il va te regarder à nouveau)"
             return Triple(glancePan, glanceTilt, 2f)
         }
         val side = (tracker.rawX * 100).toInt()
-        doing = (if (near) "watching you" else "keeping an eye on you (you're far off)") +
-            " · ${abs(side)} % ${if (side < 0) "left" else "right"} of centre" + if (centering) " · re-centring" else ""
+        doing = (if (near) "te regarde" else "garde un œil sur toi (tu es loin)") +
+            " · ${abs(side)} % à ${if (side < 0) "gauche" else "droite"} du centre" + if (centering) " · recentrage" else ""
         return Triple(followPan, followTilt, 4.5f * settings.neckFollow)
     }
 
@@ -387,7 +387,7 @@ class Neck(
         if (scanStart != 0L && t < 11f) {
             // A slow look round: from where it's pointing out to the side you were last seen on
             // (4 s), then across to the other side (7 s), easing in and out of each
-            doing = "scanning the room for you"
+            doing = "balaye la pièce pour te trouver"
             val edge = range * 0.9f
             val pan = if (t < 4f) {
                 val f = (1f - cos(PI.toFloat() * t / 4f)) / 2f
@@ -399,7 +399,7 @@ class Neck(
             return Triple(pan, -3f, 3f)
         }
         if (talking) {
-            doing = "talking, can't see you: holding"
+            doing = "parle, ne te voit pas : maintien"
             return Triple(aimPan, aimTilt, 1f)
         }
         if (now >= nextWander) {
@@ -407,7 +407,7 @@ class Neck(
             wanderTilt = (Random.nextFloat() - 0.5f) * settings.tiltUp * 0.6f
             nextWander = now + Random.nextLong(6000, 15000)
         }
-        doing = "nobody seen: doing its own thing"
+        doing = "personne en vue : fait sa propre vie"
         return Triple(wanderPan, wanderTilt, 1.2f)
     }
 
@@ -473,7 +473,7 @@ class Neck(
 // ("M 135.0 90.0" = move the servos to these angles), written without waiting for a reply.
 @SuppressLint("MissingPermission")  // every call is behind hasPermission()
 class NeckLink(private val context: Context, private val settings: Settings) {
-    @Volatile var status = "Off"
+    @Volatile var status = "Désactivé"
     @Volatile var connected = false
         private set
     @Volatile private var wanted = false
@@ -528,7 +528,7 @@ class NeckLink(private val context: Context, private val settings: Settings) {
         handler.removeCallbacksAndMessages(null)
         stopScan()
         disconnect()
-        status = "Off"
+        status = "Désactivé"
     }
 
     // Forget the remembered neck and look for one again (e.g. after swapping the ESP32)
@@ -581,16 +581,16 @@ class NeckLink(private val context: Context, private val settings: Settings) {
     private fun connectOrScan() {
         if (!wanted || gatt != null || scanning) return
         if (!hasPermission()) {
-            status = "Needs Bluetooth permission (turn the neck off and on to ask again)"
+            status = "Nécessite la permission Bluetooth (éteins et rallume le cou pour la demander à nouveau)"
             return
         }
         val a = adapter
         if (a == null) {
-            status = "This phone has no Bluetooth"
+            status = "Ce téléphone n'a pas de Bluetooth"
             return
         }
         if (!a.isEnabled) {
-            status = "Bluetooth is off · turn it on in the phone's settings"
+            status = "Le Bluetooth est désactivé · active-le dans les réglages du téléphone"
             retryLater()
             return
         }
@@ -600,7 +600,7 @@ class NeckLink(private val context: Context, private val settings: Settings) {
 
     private fun scan() {
         val scanner = adapter?.bluetoothLeScanner ?: return retryLater()
-        status = "Looking for the neck…"
+        status = "Recherche du cou…"
         scanning = true
         try {
             scanner.startScan(
@@ -610,13 +610,13 @@ class NeckLink(private val context: Context, private val settings: Settings) {
             )
         } catch (e: SecurityException) {
             scanning = false
-            status = "Needs Bluetooth permission"
+            status = "Nécessite la permission Bluetooth"
             return
         }
         handler.postDelayed({
             if (scanning) {
                 stopScan()
-                status = "Neck not found · is the ESP32 powered? Trying again…"
+                status = "Cou non trouvé · l'ESP32 est-il alimenté ? Nouvelle tentative…"
                 retryLater()
             }
         }, 15_000)
@@ -642,18 +642,18 @@ class NeckLink(private val context: Context, private val settings: Settings) {
 
         override fun onScanFailed(errorCode: Int) {
             scanning = false
-            status = "Bluetooth scan failed (error $errorCode) · trying again…"
+            status = "Échec du scan Bluetooth (erreur $errorCode) · nouvelle tentative…"
             retryLater()
         }
     }
 
     private fun connect(device: BluetoothDevice) {
         if (!wanted || gatt != null) return
-        status = "Connecting to the neck…"
+        status = "Connexion au cou…"
         gatt = try {
             device.connectGatt(context, false, gattCallback, BluetoothDevice.TRANSPORT_LE)
         } catch (e: SecurityException) {
-            status = "Needs Bluetooth permission"
+            status = "Nécessite la permission Bluetooth"
             null
         }
     }
@@ -683,12 +683,12 @@ class NeckLink(private val context: Context, private val settings: Settings) {
         override fun onConnectionStateChange(g: BluetoothGatt, result: Int, newState: Int) {
             if (g != gatt) return
             if (newState == BluetoothProfile.STATE_CONNECTED) {
-                status = "Connected · checking it's the neck…"
+                status = "Connecté · vérification qu'il s'agit bien du cou…"
                 // Ask for big packets first (quick updates), then look at what it offers
                 if (!g.requestMtu(517)) g.discoverServices()
             } else if (newState == BluetoothProfile.STATE_DISCONNECTED) {
                 disconnect()
-                status = "Neck disconnected · trying again…"
+                status = "Cou déconnecté · nouvelle tentative…"
                 retryLater()
             }
         }
@@ -704,7 +704,7 @@ class NeckLink(private val context: Context, private val settings: Settings) {
             val service = g.getService(NECK_SERVICE)
             val c = service?.getCharacteristic(NECK_COMMAND)
             if (c == null) {
-                status = "That device isn't an Orbit neck · tap Find the neck again"
+                status = "Cet appareil n'est pas un cou Orbit · appuie à nouveau sur Trouver le cou"
                 return
             }
             command = c
@@ -758,7 +758,7 @@ class NeckLink(private val context: Context, private val settings: Settings) {
     // Connected and checked: moves can flow
     private fun ready() {
         connected = true
-        status = if (updateAvailable()) "Neck connected · an update is ready (Settings → Neck)" else "Neck connected"
+        status = if (updateAvailable()) "Cou connecté · une mise à jour est prête (Réglages → Cou)" else "Cou connecté"
         flush()
     }
 
@@ -784,9 +784,9 @@ class NeckLink(private val context: Context, private val settings: Settings) {
         val found = files.mapNotNull { name -> readFirmware(name)?.let { name to it } }
         val best = found.maxByOrNull { it.second.first }
         bundledNote = when {
-            files.isEmpty() -> "No update file inside this app (put the .bin in app/src/main/assets, then run the app again)."
-            best == null -> "Found ${files.joinToString()} in the app, but it isn't Orbit neck firmware version 2 or newer."
-            else -> "Update file inside the app: ${best.first} (version ${best.second.first})."
+            files.isEmpty() -> "Aucun fichier de mise à jour dans cette application (place le .bin dans app/src/main/assets, puis relance l'application)."
+            best == null -> "Fichier ${files.joinToString()} trouvé dans l'application, mais ce n'est pas le firmware du cou Orbit version 2 ou supérieure."
+            else -> "Fichier de mise à jour dans l'application : ${best.first} (version ${best.second.first})."
         }
         best?.second
     }
@@ -817,8 +817,8 @@ class NeckLink(private val context: Context, private val settings: Settings) {
         if (updating || !connected) return
         updating = true
         updateProgress = 0f
-        updateStatus = "Starting…"
-        status = "Updating the neck…"
+        updateStatus = "Démarrage…"
+        status = "Mise à jour du cou…"
         thread(name = "neck-update") {
             val ok = try {
                 send(byteArrayOf(1) + littleEndian(bytes.size))
@@ -829,15 +829,15 @@ class NeckLink(private val context: Context, private val settings: Settings) {
                     send(byteArrayOf(2) + bytes.copyOfRange(at, end))
                     at = end
                     updateProgress = at.toFloat() / bytes.size
-                    updateStatus = "Sending… ${(updateProgress * 100).toInt()} %"
+                    updateStatus = "Envoi… ${(updateProgress * 100).toInt()} %"
                 }
                 send(byteArrayOf(3))
-                updateStatus = "Checking…"
+                updateStatus = "Vérification…"
                 val answer = readUpdateStatus()
-                if (answer.startsWith("done")) true else throw IllegalStateException(answer.ifBlank { "no answer" })
+                if (answer.startsWith("done")) true else throw IllegalStateException(answer.ifBlank { "pas de réponse" })
             } catch (e: Exception) {
                 Log.w("Orbit", "Neck update failed", e)
-                updateStatus = "Update failed: ${e.message}. The neck keeps its old version; try again."
+                updateStatus = "Échec de la mise à jour : ${e.message}. Le cou conserve sa version précédente ; réessaie."
                 try {
                     updateChar?.let { gatt?.let { g -> writeNow(g, it, byteArrayOf(4)) } }
                 } catch (_: Exception) {
@@ -846,10 +846,10 @@ class NeckLink(private val context: Context, private val settings: Settings) {
             }
             updating = false
             if (ok) {
-                updateStatus = "✓ Updated to version $version. The neck is restarting (its head may jump to the middle)."
+                updateStatus = "✓ Mis à jour vers la version $version. Le cou redémarre (sa tête peut sauter au milieu)."
                 firmware = version
             }
-            status = if (ok) "Neck restarting…" else "Neck connected"
+            status = if (ok) "Le cou redémarre…" else "Cou connecté"
         }
     }
 
@@ -857,18 +857,18 @@ class NeckLink(private val context: Context, private val settings: Settings) {
 
     // One write to the update characteristic, waiting until the neck has taken it
     private fun send(bytes: ByteArray) {
-        val g = gatt ?: throw IllegalStateException("the neck disconnected")
-        val c = updateChar ?: throw IllegalStateException("the neck disconnected")
+        val g = gatt ?: throw IllegalStateException("le cou s'est déconnecté")
+        val c = updateChar ?: throw IllegalStateException("le cou s'est déconnecté")
         val latch = java.util.concurrent.CountDownLatch(1)
         waitDone = latch
         var tries = 0
         while (!writeNow(g, c, bytes)) {  // Bluetooth busy for a moment: try again
-            if (++tries > 50) throw IllegalStateException("Bluetooth is busy")
+            if (++tries > 50) throw IllegalStateException("Le Bluetooth est occupé")
             Thread.sleep(20)
         }
-        if (!latch.await(5, java.util.concurrent.TimeUnit.SECONDS)) throw IllegalStateException("the neck stopped answering")
-        if (gatt == null) throw IllegalStateException("the neck disconnected")
-        if (waitResult != BluetoothGatt.GATT_SUCCESS) throw IllegalStateException("Bluetooth error $waitResult")
+        if (!latch.await(5, java.util.concurrent.TimeUnit.SECONDS)) throw IllegalStateException("le cou a cessé de répondre")
+        if (gatt == null) throw IllegalStateException("le cou s'est déconnecté")
+        if (waitResult != BluetoothGatt.GATT_SUCCESS) throw IllegalStateException("Erreur Bluetooth $waitResult")
     }
 
     private fun writeNow(g: BluetoothGatt, c: BluetoothGattCharacteristic, bytes: ByteArray): Boolean =

@@ -30,9 +30,9 @@ class ScreenFinder(
     // now pointing at it and the spot is saved), or the reason it couldn't.
     fun find(done: (String?) -> Unit) {
         if (busy) return
-        if (!settings.neckOn || !neck.link.connected) return done("my neck isn't connected")
+        if (!settings.neckOn || !neck.link.connected) return done("mon cou n'est pas connecté")
         val key = gemini.key()
-        if (key.isBlank()) return done("I need a Gemini key for that")
+        if (key.isBlank()) return done("j'ai besoin d'une clé Gemini pour cela")
         busy = true
         usingBack = settings.screenBackCamera
         thread(name = "find-screen") {
@@ -47,21 +47,26 @@ class ScreenFinder(
                 val step = 2f * range / 6f
                 val rows = tilts.first
                 val wide = rows.flatMap { tilt -> (0..6).map { -range + it * step to tilt } }
-                val rough = pick(wide, key, "Which photo shows a computer screen or monitor? If several " +
-                    "do, pick the one where it's biggest and nearest the middle.")
-                    ?: return@thread done("I couldn't spot a screen anywhere I can turn to")
+                val rough = pick(
+                    wide, key, "Quelle photo montre un écran d'ordinateur ou un moniteur ? Si plusieurs " +
+                        "le montrent, choisis celle où il est le plus grand et le plus proche du centre."
+                ) ?: return@thread done("je n'ai repéré aucun écran où je puisse me tourner")
                 // 2. A closer look around that spot, at the same height
                 val near = listOf(-0.5f, -0.25f, 0f, 0.25f, 0.5f)
                     .map { (rough.first + it * step).coerceIn(-range, range) to rough.second }
-                val side = pick(near, key, "Which photo shows the computer screen most squarely, " +
-                    "closest to the middle of the photo from left to right?") ?: rough
+                val side = pick(
+                    near, key, "Quelle photo montre l'écran d'ordinateur le plus en face, " +
+                        "le plus proche du centre de la photo de gauche à droite ?"
+                ) ?: rough
                 // 3. Up and down. Screens usually sit higher than Orbit: the front camera looks up
                 // when the head tilts up; the back camera looks up when the head tilts down (all
                 // the way down = the back camera at its highest).
                 // Hanging, it's the other way round (the screen is usually below).
                 val heights = tilts.second.map { side.first to it }
-                val best = pick(heights, key, "Which photo shows the computer screen most completely, " +
-                    "closest to the middle of the photo from top to bottom?") ?: side
+                val best = pick(
+                    heights, key, "Quelle photo montre l'écran d'ordinateur le plus complètement, " +
+                        "le plus proche du centre de la photo de haut en bas ?"
+                ) ?: side
                 // Point there and remember it
                 neck.manualAim = best
                 settings.screenPan = best.first
@@ -72,7 +77,7 @@ class ScreenFinder(
             } catch (e: Exception) {
                 Log.e("Orbit", "Finding the screen failed", e)
                 neck.manualAim = null
-                done("something went wrong (${e.message ?: e.javaClass.simpleName})")
+                done("quelque chose s'est mal passé (${e.message ?: e.javaClass.simpleName})")
             } finally {
                 busy = false
             }
@@ -97,9 +102,9 @@ class ScreenFinder(
         if (photos.isEmpty()) return null
         val answer = GeminiText.askAboutPhotos(
             key,
-            "These photos were taken by a small desk robot turning its head to look around a " +
-                "room. $question Only choose a photo where you can clearly see a computer screen or " +
-                "monitor; never guess. Answer with just the photo number, or 0 if none clearly shows one.",
+            "Ces photos ont été prises par un petit robot de bureau qui tourne la tête pour regarder autour " +
+                "d'une pièce. $question Choisis uniquement une photo où l'on voit clairement un écran d'ordinateur ou " +
+                "un moniteur ; ne devine jamais. Réponds uniquement avec le numéro de la photo, ou 0 si aucune ne montre clairement un écran.",
             photos
         ) ?: return null
         val number = Regex("\\d+").find(answer)?.value?.toIntOrNull() ?: return null
