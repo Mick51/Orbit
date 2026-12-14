@@ -22,5 +22,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "Companion2"
+rootProject.name = "Orbit_mick51"
 include(":app")

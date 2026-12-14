@@ -1,5 +1,5 @@
 import re
-with open(r'C:/Users/naudc/AndroidStudioProjects/Orbit/app/src/main/java/com/example/companion2/SettingsScreen.kt', 'r', encoding='utf-8') as f:
+with open(r'C:/Users/naudc/AndroidStudioProjects/Orbit/app/src/main/java/com/mick51/orbit/SettingsScreen.kt', 'r', encoding='utf-8') as f:
     text = f.read()
 
 text = re.sub(
@@ -8,7 +8,7 @@ text = re.sub(
     text
 )
 
-with open(r'C:/Users/naudc/AndroidStudioProjects/Orbit/app/src/main/java/com/example/companion2/SettingsScreen.kt', 'w', encoding='utf-8') as f:
+with open(r'C:/Users/naudc/AndroidStudioProjects/Orbit/app/src/main/java/com/mick51/orbit/SettingsScreen.kt', 'w', encoding='utf-8') as f:
     f.write(text)
 
 print("Fixed expressions!")

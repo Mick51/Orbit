@@ -24,7 +24,7 @@ translations, bug fixes and photos of your build are all welcome.
 
 ## A tour of the code
 
-All app code is in `app/src/main/java/com/example/companion2/`:
+All app code is in `app/src/main/java/com/mick51/orbit/`:
 
 | File | What's in it |
 |---|---|

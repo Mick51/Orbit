@@ -1,6 +1,6 @@
 import sys
 
-with open(r'C:/Users/naudc/AndroidStudioProjects/Orbit/app/src/main/java/com/example/companion2/SettingsScreen.kt', 'r', encoding='utf-8') as f:
+with open(r'C:/Users/naudc/AndroidStudioProjects/Orbit/app/src/main/java/com/mick51/orbit/SettingsScreen.kt', 'r', encoding='utf-8') as f:
     text = f.read()
 
 replacements = [
@@ -183,7 +183,7 @@ for old, new in replacements:
     text = text.replace(old, new)
 
 if text != original_text:
-    with open(r'C:/Users/naudc/AndroidStudioProjects/Orbit/app/src/main/java/com/example/companion2/SettingsScreen.kt', 'w', encoding='utf-8') as f:
+    with open(r'C:/Users/naudc/AndroidStudioProjects/Orbit/app/src/main/java/com/mick51/orbit/SettingsScreen.kt', 'w', encoding='utf-8') as f:
         f.write(text)
     print("File successfully updated!")
 else:

@@ -15,7 +15,7 @@ its moods. It is a friendly character and a natural way to talk to AI, not a tas
   (git-ignored) as `GEMINI_API_KEY`, compiled into **debug builds only**; release builds get an
   empty string and users paste their own key in Settings.
 * The product is called **Orbit** everywhere people can see (nickname "Orby"). The Kotlin package
-  `com.example.companion2`, the Gradle namespace and the SharedPreferences file
+  `com.mick51.orbit`, the Gradle namespace and the SharedPreferences file
   `companion_settings` keep their original names: renaming them would lose users' settings.
 * Prefer small, readable changes that match the surrounding code: plain-language comments that say
   *why*, settings through the `Settings` class, UI built from the shared settings components.
@@ -26,7 +26,7 @@ its moods. It is a friendly character and a natural way to talk to AI, not a tas
 ## Repository layout
 
 ```
-app/src/main/java/com/example/companion2/   the Android app (Kotlin, Jetpack Compose)
+app/src/main/java/com/mick51/orbit/   the Android app (Kotlin, Jetpack Compose)
 app/src/main/assets/orbit_neck.bin          neck firmware shipped inside the app (Bluetooth updates)
 neck/orbit_neck/orbit_neck.ino              ESP32 neck firmware (Arduino)
 neck/NECK_SETUP.md, neck/ENCLOSURE.md       parts, wiring, flashing, enclosure notes

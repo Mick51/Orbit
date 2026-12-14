@@ -13,14 +13,14 @@ val localProps = Properties().apply {
 }
 
 android {
-    namespace = "com.example.companion2"
+    namespace = "com.mick51.orbit"
     compileSdk {
         version = release(37)
     }
 
     defaultConfig {
         // The app's permanent identity on Android (never change it after release: updates must match)
-        applicationId = "io.github.dinosaurmike.orbit"
+        applicationId = "com.mick51.orbit"
         minSdk = 28
         targetSdk = 37
         versionCode = 3          // raise by 1 for every release

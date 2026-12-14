@@ -12,16 +12,16 @@ on:
     branches: [main]
     paths:
       - 'tools/behavior/**'
-      - 'app/src/main/java/com/example/companion2/GeminiLive.kt'
-      - 'app/src/main/java/com/example/companion2/Settings.kt'
-      - 'app/src/main/java/com/example/companion2/Expressions.kt'
+      - 'app/src/main/java/com/mick51/orbit/GeminiLive.kt'
+      - 'app/src/main/java/com/mick51/orbit/Settings.kt'
+      - 'app/src/main/java/com/mick51/orbit/Expressions.kt'
       - '.github/workflows/gemini-behavior.yml'
   pull_request:
     paths:
       - 'tools/behavior/**'
-      - 'app/src/main/java/com/example/companion2/GeminiLive.kt'
-      - 'app/src/main/java/com/example/companion2/Settings.kt'
-      - 'app/src/main/java/com/example/companion2/Expressions.kt'
+      - 'app/src/main/java/com/mick51/orbit/GeminiLive.kt'
+      - 'app/src/main/java/com/mick51/orbit/Settings.kt'
+      - 'app/src/main/java/com/mick51/orbit/Expressions.kt'
       - '.github/workflows/gemini-behavior.yml'
   schedule:
     - cron: '23 7 * * *'   # every night, 07:23 UTC

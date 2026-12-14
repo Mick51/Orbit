@@ -28,7 +28,7 @@ from pathlib import Path
 from typing import Callable, Mapping, Optional, Union
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-APP_SRC = REPO_ROOT / "app/src/main/java/com/example/companion2"
+APP_SRC = REPO_ROOT / "app/src/main/java/com/mick51/orbit"
 
 # The Live API endpoint, exactly as GeminiLive.start() builds it (the key goes in a header)
 LIVE_URL = ("wss://generativelanguage.googleapis.com/ws/"
