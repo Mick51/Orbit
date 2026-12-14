@@ -1788,8 +1788,10 @@ fun OrbitPage(
 
     MoreOptions("Météo") { WeatherSettings(settings, weather) }
 
+    MoreOptions("Alertes Gmail") { GmailAlertsSettings(settings) }
+
     MoreOptions("Sons et habitudes") {
-        SoundsAndHabits(settings, sounds, weather, gestures, onTryMove)
+        SoundsAndHabits(settings, sounds, gestures, onTryMove)
     }
 
     MoreOptions("Sa propre vie") {

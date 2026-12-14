@@ -258,6 +258,23 @@ class Settings(context: Context) {
     var people by text("people", "")                  // JSON list of {name, vec}: faces it knows
     var calendarOn by switch("calendarOn", false)     // reads the phone's calendar
     var lastCalendarMorning by text("lastCalendarMorning", "")  // date it last went over the day
+
+    // Notifications d'e-mails Gmail et filtres d'alertes
+    var gmailAlertsOn by switch("gmailAlertsOn", false)
+    var gmailOnlyUnread by switch("gmailOnlyUnread", true)
+    var gmailSendersFilter by text("gmailSendersFilter", "")
+    var gmailKeywordsFilter by text("gmailKeywordsFilter", "")
+    var gmailExcludePromos by switch("gmailExcludePromos", true)
+    var gmailPollIntervalSec by number("gmailPollIntervalSec", 120f)
+    var gmailSpeakAlert by switch("gmailSpeakAlert", false)
+    // Authentification OAuth 2.0 Gmail
+    var gmailAccessToken by text("gmailAccessToken", "")
+    var gmailRefreshToken by text("gmailRefreshToken", "")
+    var gmailTokenExpires by text("gmailTokenExpires", "")
+    var gmailUserEmail by text("gmailUserEmail", "")
+    var gmailClientId by text("gmailClientId", "")
+    var gmailClientSecret by text("gmailClientSecret", "")
+
     var musicOn by switch("musicOn", true)            // bobs along to music it hears
 
     // Orbit plays your music (Music tab)

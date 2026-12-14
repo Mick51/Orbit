@@ -3,8 +3,11 @@ package com.example.companion2
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.util.Log
+import androidx.core.net.toUri
 
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -157,7 +160,6 @@ fun WakeWordCheck(wake: WakeWord) {
 fun SoundsAndHabits(
     settings: Settings,
     sounds: Sounds,
-    weather: Weather,
     gestures: Gestures,
     onTryMove: (IdleMove) -> Unit
 ) {
@@ -177,7 +179,14 @@ fun SoundsAndHabits(
     ) { settings.soundsOn = it }
     if (settings.soundsOn) {
         SettingTitle("Volume du son", "")
-        Slider(value = settings.soundVolume, onValueChange = { settings.soundVolume = it }, valueRange = 0.05f..1f)
+        Slider(
+            value = settings.soundVolume,
+            onValueChange = {
+                settings.soundVolume = it
+                sounds.setVolume(it)
+            },
+            valueRange = 0.05f..1f
+        )
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             for ((label, sound) in listOf(
                 "Démarrage" to Sound.WHOOSH, "Réveil" to Sound.CHIRP, "Écoute" to Sound.LISTEN,
@@ -910,6 +919,322 @@ private fun statusChecks(
         else -> Check(-1, "Température du téléphone : ${heat.describe()} (dort pour refroidir)")
     }
     return list
+}
+
+@Composable
+fun GmailAlertsSettings(settings: Settings) {
+    val context = LocalContext.current
+    val name = settings.companionName.ifBlank { "Orbit" }
+    val alerts = remember(settings, context) { GmailAlerts(settings, context) }
+    var senders by remember { mutableStateOf(settings.gmailSendersFilter) }
+    var keywords by remember { mutableStateOf(settings.gmailKeywordsFilter) }
+    var pollSec by remember { mutableFloatStateOf(settings.gmailPollIntervalSec) }
+    var clientId by remember { mutableStateOf(settings.gmailClientId) }
+    var authInput by remember { mutableStateOf("") }
+    var authStatusMsg by remember { mutableStateOf("") }
+    var isConnected by remember { mutableStateOf(alerts.isAuthorized()) }
+
+    val gmailAuthLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartIntentSenderForResult()
+    ) { result ->
+        val resultCode = result.resultCode
+        val data = result.data
+        val dataPresent = data != null
+        if (resultCode == android.app.Activity.RESULT_OK) {
+            val res = alerts.handleAuthorizationResult(data, context)
+            if (res.isSuccess) {
+                isConnected = true
+                authStatusMsg = "Connexion OAuth Gmail validée avec succès !"
+                Log.i("OrbitGmail", "Gmail OAuth authorization succeeded via IntentSender launcher (resultCode=$resultCode, intentDataPresent=$dataPresent)")
+            } else {
+                val cause = res.exceptionOrNull()
+                val errorMsg = cause?.message ?: cause?.javaClass?.simpleName ?: "Erreur inconnue"
+                Log.w(
+                    "OrbitGmail",
+                    "Gmail OAuth authorization failed via IntentSender launcher (resultCode=$resultCode, intentDataPresent=$dataPresent, cause=$cause): $errorMsg. Vérifiez l'empreinte SHA-1, le client OAuth Android et les utilisateurs de test Google Cloud.",
+                    cause
+                )
+                authStatusMsg = "Refus / échec de configuration OAuth Gmail (resultCode=$resultCode, erreur: $errorMsg). Vérifiez la configuration SHA-1, le client OAuth Android et les utilisateurs de test Google Cloud."
+            }
+        } else if (resultCode == android.app.Activity.RESULT_CANCELED) {
+            Log.w(
+                "OrbitGmail",
+                "Gmail OAuth authorization canceled by user (resultCode=RESULT_CANCELED, intentDataPresent=$dataPresent)"
+            )
+            authStatusMsg = "Autorisation OAuth annulée par l'utilisateur (RESULT_CANCELED)."
+        } else {
+            Log.w(
+                "OrbitGmail",
+                "Gmail OAuth authorization not OK / refused (resultCode=$resultCode, intentDataPresent=$dataPresent). Vérifiez l'empreinte SHA-1, le client OAuth Android et les utilisateurs de test dans la console Google Cloud."
+            )
+            authStatusMsg = "Échec ou refus de configuration OAuth (code $resultCode, Intent présent: $dataPresent). Vérifiez l'empreinte SHA-1, le client OAuth Android et les utilisateurs de test dans la console Google Cloud."
+        }
+    }
+
+    SwitchSetting(
+        "Alertes e-mail Gmail",
+        "Avertit $name lorsque des messages importants ou urgents arrivent sur Gmail.",
+        settings.gmailAlertsOn
+    ) { settings.gmailAlertsOn = it }
+
+    if (settings.gmailAlertsOn) {
+        SettingTitle(
+            "Connexion OAuth Gmail (Lecture seule)",
+            "Orbit utilise Google Identity Services avec le périmètre https://www.googleapis.com/auth/gmail.readonly."
+        )
+
+        if (isConnected || settings.gmailAccessToken.isNotBlank() || settings.gmailRefreshToken.isNotBlank()) {
+            val userEmail = settings.gmailUserEmail
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 4.dp)
+                    .background(
+                        color = androidx.compose.ui.graphics.Color(0xFF1E3A29),
+                        shape = RoundedCornerShape(8.dp)
+                    )
+                    .padding(12.dp)
+            ) {
+                Text(
+                    text = "Statut OAuth : Connecté" + if (userEmail.isNotBlank()) " ($userEmail)" else "",
+                    color = androidx.compose.ui.graphics.Color(0xFF81C784)
+                )
+                Text(
+                    text = "Périmètre : gmail.readonly",
+                    style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
+                    color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.7f)
+                )
+                Spacer(modifier = Modifier.padding(top = 8.dp))
+                Button(
+                    onClick = {
+                        authStatusMsg = "Demande de renouvellement d'autorisation..."
+                        alerts.requestAuthorization(
+                            context = context,
+                            onResolutionNeeded = { pendingIntent ->
+                                try {
+                                    val req = IntentSenderRequest.Builder(pendingIntent.intentSender).build()
+                                    gmailAuthLauncher.launch(req)
+                                } catch (e: Exception) {
+                                    Log.w("OrbitGmail", "Erreur ouverture consentement pendant la résolution: ${e.message}", e)
+                                    authStatusMsg = "Erreur ouverture consentement: ${e.message}"
+                                }
+                            },
+                            onResult = { res ->
+                                if (res.isSuccess) {
+                                    isConnected = true
+                                    authStatusMsg = "Autorisation OAuth renouvelée !"
+                                } else {
+                                    val cause = res.exceptionOrNull()
+                                    val errorMsg = cause?.message ?: cause?.javaClass?.simpleName ?: "Refus / échec de configuration"
+                                    Log.w("OrbitGmail", "Échec renouvellement d'autorisation (cause=$cause): $errorMsg", cause)
+                                    authStatusMsg = "Échec renouvellement: $errorMsg"
+                                }
+                            }
+                        )
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Connecter / Renouveler l'accès Gmail")
+                }
+                Spacer(modifier = Modifier.padding(top = 4.dp))
+                OutlinedButton(
+                    onClick = {
+                        alerts.revokeAccess(context) {
+                            isConnected = false
+                            authStatusMsg = "Session OAuth réinitialisée et accès révoqué (`revokeAccess()`)."
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Réinitialiser / Déconnecter OAuth Gmail (`revokeAccess()`)")
+                }
+            }
+        } else {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 4.dp)
+                    .background(
+                        color = androidx.compose.ui.graphics.Color(0xFF332A1E),
+                        shape = RoundedCornerShape(8.dp)
+                    )
+                    .padding(12.dp)
+            ) {
+                Text(
+                    text = "Statut OAuth : Non connecté",
+                    color = androidx.compose.ui.graphics.Color(0xFFFFB74D)
+                )
+                Spacer(modifier = Modifier.padding(top = 6.dp))
+                Button(
+                    onClick = {
+                        authStatusMsg = "Demande d'autorisation Gmail via Google Identity..."
+                        alerts.requestAuthorization(
+                            context = context,
+                            onResolutionNeeded = { pendingIntent ->
+                                try {
+                                    val req = IntentSenderRequest.Builder(pendingIntent.intentSender).build()
+                                    gmailAuthLauncher.launch(req)
+                                } catch (e: Exception) {
+                                    Log.w("OrbitGmail", "Erreur ouverture consentement: ${e.message}", e)
+                                    authStatusMsg = "Erreur ouverture consentement: ${e.message}"
+                                }
+                            },
+                            onResult = { res ->
+                                if (res.isSuccess) {
+                                    isConnected = true
+                                    authStatusMsg = "Connexion OAuth Gmail validée !"
+                                } else {
+                                    val cause = res.exceptionOrNull()
+                                    val errorMsg = cause?.message ?: cause?.javaClass?.simpleName ?: "Refus / échec de configuration"
+                                    Log.w("OrbitGmail", "Échec de la connexion d'autorisation (cause=$cause): $errorMsg", cause)
+                                    authStatusMsg = "Échec de la connexion: $errorMsg"
+                                }
+                            }
+                        )
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Se connecter avec Google (AuthorizationClient)")
+                }
+
+                Spacer(modifier = Modifier.padding(top = 8.dp))
+                OutlinedTextField(
+                    value = clientId,
+                    onValueChange = {
+                        clientId = it
+                        settings.gmailClientId = it
+                    },
+                    singleLine = true,
+                    placeholder = { Text("ID Client OAuth Google (optionnel)") },
+                    label = { Text("Client ID Google Cloud") },
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(modifier = Modifier.padding(top = 4.dp))
+                OutlinedButton(
+                    onClick = {
+                        val activeClientId = clientId.ifBlank { "YOUR_GOOGLE_CLIENT_ID" }
+                        val authUrl = alerts.buildAuthorizationUrl(activeClientId)
+                        try {
+                            val intent = android.content.Intent(android.content.Intent.ACTION_VIEW, authUrl.toUri())
+                            intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                            context.startActivity(intent)
+                            authStatusMsg = "Navigateur ouvert. Saisissez ensuite le code d'autorisation ci-dessous."
+                        } catch (_: Exception) {
+                            authStatusMsg = "Impossible d'ouvrir le navigateur web."
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Lancer l'authentification Google (Navigateur)")
+                }
+
+                Spacer(modifier = Modifier.padding(top = 4.dp))
+                OutlinedTextField(
+                    value = authInput,
+                    onValueChange = { authInput = it },
+                    singleLine = true,
+                    placeholder = { Text("Coller le code d'autorisation ou jeton OAuth") },
+                    label = { Text("Code d'autorisation / Jeton OAuth") },
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(modifier = Modifier.padding(top = 4.dp))
+                Button(
+                    onClick = {
+                        val input = authInput.trim()
+                        if (input.isBlank()) return@Button
+                        authStatusMsg = "Validation du jeton OAuth..."
+                        kotlin.concurrent.thread {
+                            val success = if (input.startsWith("4/") || input.length > 30 && !input.startsWith("ya29.")) {
+                                alerts.exchangeAuthorizationCode(input, clientId.ifBlank { "YOUR_GOOGLE_CLIENT_ID" })
+                            } else {
+                                alerts.saveTokens(accessToken = input, expiresInSeconds = 3600)
+                                true
+                            }
+                            authStatusMsg = if (success) {
+                                isConnected = true
+                                "Connexion OAuth Gmail validée !"
+                            } else {
+                                "Échec de la validation OAuth."
+                            }
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Valider le code / jeton manuel")
+                }
+            }
+        }
+
+        if (authStatusMsg.isNotBlank()) {
+            Text(
+                text = authStatusMsg,
+                style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
+                color = androidx.compose.ui.graphics.Color.Gray,
+                modifier = Modifier.padding(vertical = 4.dp)
+            )
+        }
+
+        SwitchSetting(
+            "Uniquement non lus",
+            "Ignorer les messages déjà lus dans la boîte de réception.",
+            settings.gmailOnlyUnread
+        ) { settings.gmailOnlyUnread = it }
+
+        SwitchSetting(
+            "Exclure promotions & newsletters",
+            "Ignorer les e-mails de la catégorie promotions, newsletters et expéditeurs automatiques (noreply).",
+            settings.gmailExcludePromos
+        ) { settings.gmailExcludePromos = it }
+
+        SwitchSetting(
+            "Annoncer à voix haute",
+            "Orbit lit l'alerte à voix haute. Si désactivé, il émet un signal sonore et affiche une expression discrète.",
+            settings.gmailSpeakAlert
+        ) { settings.gmailSpeakAlert = it }
+
+        SettingTitle(
+            "Filtre expéditeurs",
+            "Liste d'expéditeurs ou domaines autorisés/exclus séparés par des virgules (ex. @entreprise.com, urgent@, -newsletter@)."
+        )
+        OutlinedTextField(
+            value = senders,
+            onValueChange = {
+                senders = it
+                settings.gmailSendersFilter = it
+            },
+            singleLine = true,
+            placeholder = { Text("ex. @entreprise.com, -spammer@") },
+            modifier = Modifier.fillMaxWidth()
+        )
+
+        SettingTitle(
+            "Filtre mots-clés",
+            "Mots-clés dans l'objet ou le corps à surveiller (séparés par des virgules). Les mots précédés d'un '-' sont exclus (ex. urgent, facture, -pub)."
+        )
+        OutlinedTextField(
+            value = keywords,
+            onValueChange = {
+                keywords = it
+                settings.gmailKeywordsFilter = it
+            },
+            singleLine = true,
+            placeholder = { Text("ex. urgent, réunion, -promo") },
+            modifier = Modifier.fillMaxWidth()
+        )
+
+        SettingTitle(
+            "Intervalle de vérification : ${pollSec.toInt()} sec.",
+            "Délai entre deux vérifications de la boîte e-mail (de 60 à 900 secondes)."
+        )
+        Slider(
+            value = pollSec,
+            onValueChange = {
+                pollSec = it
+                settings.gmailPollIntervalSec = it.coerceIn(60f, 900f)
+            },
+            valueRange = 60f..900f
+        )
+    }
 }
 
 

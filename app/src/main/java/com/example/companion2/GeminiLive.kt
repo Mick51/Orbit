@@ -265,7 +265,7 @@ class GeminiLive(
         Log.d("Orbit", "start: greet=$greet, fromWakeWord=$fromWakeWord, fastEar=$fastEar")
         if (socket != null) {
             // Already connected early: this conversation takes it over
-            if (warm && fromWakeWord && greet == null) claimWarm(fastEar)
+            if (warm && fromWakeWord && greet == null) claimWarm()
             return
         }
         connectStartedAt = System.currentTimeMillis()
@@ -377,7 +377,7 @@ class GeminiLive(
 
     // Its name came: the early connection becomes the conversation
     @Synchronized
-    private fun claimWarm(fastEar: Boolean) {
+    private fun claimWarm() {
         Log.d("Orbit", "claimWarm")
         warm = false
         ConvoLog.begin("You said its name (already connected)")

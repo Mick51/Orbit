@@ -114,6 +114,8 @@ dependencies {
     implementation("com.microsoft.onnxruntime:onnxruntime-android:1.22.0")
     // On-phone hand gestures and recognizing who's who (Google MediaPipe; models download on first use)
     implementation("com.google.mediapipe:tasks-vision:0.10.26")  // 0.10.26+ supports 16 KB page sizes (needed for Google Play)
+    // Google Identity Services (OAuth AuthorizationClient)
+    implementation("com.google.android.gms:play-services-auth:21.3.0")
 
     testImplementation(libs.junit)
     testImplementation("org.json:json:20240303")  // Android's own org.json is only a stub in unit tests

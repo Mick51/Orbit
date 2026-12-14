@@ -121,6 +121,9 @@ class MainActivity : ComponentActivity() {
     // News from coding agents on the computer (through Orbit Desk)
     private lateinit var agents: AgentBridge
     private val updates by lazy { Updates(settings, BuildConfig.VERSION_NAME) }
+    private val gmailAlerts by lazy { GmailAlerts(settings, this) }
+    private var lastGmailCheck = 0L
+    @Volatile private var isActivityStopped = false
     private var lastAgentSpeech = 0L
     @Volatile private var lastQuotaSoundAt = 0L
 
@@ -413,6 +416,8 @@ class MainActivity : ComponentActivity() {
                 deliverMessages(now)
                 // News from agents on the computer, kept until you're back at your desk
                 deliverAgentNews()
+                // Periodic Gmail e-mail alerts check
+                checkGmailAlerts()
                 // Music: the sleep timer, and quieter only while a conversation is open
                 player.tick(now)
                 // Dozing for a while with nobody around: it really falls asleep (z's); seeing
@@ -455,9 +460,10 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             } else {
-                // The phone's Back gesture also returns from settings to the eyes
+                // The phone's Back gesture also returns from settings to the eyes cleanly without killing or looping the activity
                 BackHandler(enabled = showSettings) { closeSettings() }
                 BackHandler(enabled = showWelcome) { finishWelcome() }
+                BackHandler(enabled = !showSettings && !showWelcome) { moveTaskToBack(true) }
 
                 if (showWelcome) {
                     Welcome(settings, gemini) { finishWelcome() }
@@ -636,6 +642,10 @@ class MainActivity : ComponentActivity() {
         for (stream in listOf(AudioManager.STREAM_VOICE_CALL, AudioManager.STREAM_MUSIC)) {
             repeat(2) { audio.adjustStreamVolume(stream, direction, 0) }
         }
+        val delta = if (louder) 0.15f else -0.15f
+        val newVol = (settings.soundVolume + delta).coerceIn(0.05f, 1f)
+        settings.soundVolume = newVol
+        sounds.setVolume(newVol)
     }
 
     // The welcome setup is done (or skipped): back to the eyes, and say hello if it can talk
@@ -807,11 +817,13 @@ class MainActivity : ComponentActivity() {
     // Listen only while the app is on screen
     override fun onStart() {
         super.onStart()
+        isActivityStopped = false
         if (!asleep && allowed(Manifest.permission.RECORD_AUDIO)) mic.start()
     }
 
     override fun onResume() {
         super.onResume()
+        isActivityStopped = false
         applyHanging()
         pinIfWanted()
         player.start()  // in case music access was just allowed
@@ -824,6 +836,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStop() {
         super.onStop()
+        isActivityStopped = true
         if (::sounds.isInitialized) sounds.stop()
         mic.stop()
         gemini.stop()
@@ -1503,6 +1516,52 @@ class MainActivity : ComponentActivity() {
             player.duck()
             maybeCalledAt = now + 6000  // keeps the music down while it speaks
             replies.say(gemini.key(), settings.voice, AgentNews.spoken(news, away))
+        }
+    }
+
+    private fun checkGmailAlerts() {
+        if (!settings.gmailAlertsOn || !online || asleep || gemini.active || isActivityStopped) return
+        val now = System.currentTimeMillis()
+        val pollMs = settings.gmailPollIntervalSec.toLong().coerceIn(60L, 900L) * 1000L
+        if (now - lastGmailCheck < pollMs) return
+        lastGmailCheck = now
+
+        kotlin.concurrent.thread(name = "gmail-alerts-check") {
+            val alerts = gmailAlerts.checkAlerts(this)
+            if (alerts.isNotEmpty()) {
+                runOnUiThread {
+                    if (!isActivityStopped && !asleep && !gemini.active) {
+                        for (alert in alerts) {
+                            handleGmailAlert(alert)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private fun handleGmailAlert(alert: GmailAlert) {
+        if (isActivityStopped) return
+
+        val isFocus = settings.focusing()
+        val isUrgent = alert.isUrgent
+
+        // Respect focus mode: suppress notifications unless message is urgent
+        if (isFocus && !isUrgent) return
+
+        if (isUrgent) {
+            gemini.showExpression("alert", 2500)
+            sounds.play(Sound.CHIME, 0.6f)
+        } else {
+            gemini.showExpression("perk", 1800)
+            sounds.play(Sound.BLIP, 0.4f)
+        }
+
+        if (settings.gmailSpeakAlert && gemini.hasKey() && !isActivityStopped) {
+            val announcement = "Nouveau message de ${alert.sender} : ${alert.subject}"
+            if (!gemini.tell(announcement)) {
+                gemini.start(greet = announcement)
+            }
         }
     }
 

@@ -28,8 +28,18 @@ import java.time.LocalTime
 import kotlin.concurrent.thread
 
 // Android only lets an app see and control other apps' music if it has "Notification access".
-// This (empty) listener is what that permission is granted to; Orbit never reads notifications.
-class MusicListener : NotificationListenerService()
+// This listener is what that permission is granted to; Orbit never reads notifications.
+class MusicListener : NotificationListenerService() {
+    override fun onListenerConnected() {
+        super.onListenerConnected()
+        Log.d("MusicListener", "Notification listener connected")
+    }
+
+    override fun onListenerDisconnected() {
+        super.onListenerDisconnected()
+        Log.d("MusicListener", "Notification listener disconnected")
+    }
+}
 
 // Default list of YouTube Music packages, prioritizing ReVanced variants before official
 val DEFAULT_YOUTUBE_MUSIC_PACKAGES = listOf(
@@ -77,6 +87,12 @@ class MusicControl(private val context: Context, private val settings: Settings)
 
     fun isYouTubeMusicPackage(pkg: String?): Boolean =
         (pkg != null && pkg in getYouTubeMusicPackages())
+
+    fun isKnownOrMusicPackage(pkg: String?): Boolean {
+        if (pkg == null) return false
+        if (isYouTubeMusicPackage(pkg)) return true
+        return MUSIC_APPS.any { it.third == pkg }
+    }
 
     fun findInstalledPackage(pkg: String): String? {
         if (isYouTubeMusicPackage(pkg)) {
@@ -185,20 +201,51 @@ class MusicControl(private val context: Context, private val settings: Settings)
     fun start() {
         spotify.startWatching()  // (Spotify on the computer doesn't need Notification access)
         if (watching || !hasAccess()) return
+        if (sessions == null) return
         try {
             sessions.addOnActiveSessionsChangedListener(sessionsChanged, listener, handler)
             watching = true
-            pick(sessions.getActiveSessions(listener))
+            val activeSessions = try {
+                sessions.getActiveSessions(listener)
+            } catch (e: SecurityException) {
+                Log.w("MusicControl", "SecurityException getting active sessions in start()", e)
+                null
+            } catch (e: IllegalStateException) {
+                Log.w("MusicControl", "IllegalStateException getting active sessions in start() (service binding/unbinding)", e)
+                null
+            } catch (e: Exception) {
+                Log.w("MusicControl", "Exception getting active sessions in start()", e)
+                null
+            }
+            pick(activeSessions)
         } catch (e: SecurityException) {
-            Log.w("Orbit", "No access to music apps yet", e)
+            Log.w("MusicControl", "SecurityException adding active sessions changed listener", e)
+        } catch (e: IllegalStateException) {
+            Log.w("MusicControl", "IllegalStateException adding active sessions changed listener (service binding/unbinding)", e)
+        } catch (e: Exception) {
+            Log.w("MusicControl", "Failed to add active sessions changed listener", e)
         }
     }
 
     fun stop() {
         orbit.stop()
-        if (watching) sessions.removeOnActiveSessionsChangedListener(sessionsChanged)
+        if (watching && sessions != null) {
+            try {
+                sessions.removeOnActiveSessionsChangedListener(sessionsChanged)
+            } catch (e: SecurityException) {
+                Log.w("MusicControl", "SecurityException removing active sessions changed listener", e)
+            } catch (e: IllegalStateException) {
+                Log.w("MusicControl", "IllegalStateException removing active sessions changed listener (service binding/unbinding)", e)
+            } catch (e: Exception) {
+                Log.w("MusicControl", "Failed to remove active sessions changed listener", e)
+            }
+        }
         watching = false
-        controller?.unregisterCallback(callback)
+        try {
+            controller?.unregisterCallback(callback)
+        } catch (e: Exception) {
+            Log.w("MusicControl", "Failed to unregister media controller callback", e)
+        }
         controller = null
         spotify.stopWatching()
     }
@@ -214,7 +261,25 @@ class MusicControl(private val context: Context, private val settings: Settings)
 
     // Follows the music app that's playing (or the most recent one)
     private fun pick(list: List<MediaController>?) {
-        val best = list?.firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING } ?: list?.firstOrNull()
+        Log.d("OrbitMusic", "Active media sessions (${list?.size ?: 0}): " +
+            (list?.joinToString { "${it.packageName} (state=${it.playbackState?.state})" } ?: "none"))
+
+        val playingSessions = list?.filter { it.playbackState?.state == PlaybackState.STATE_PLAYING }
+        val best = if (!playingSessions.isNullOrEmpty()) {
+            val nonVoxPlaying = playingSessions.filter { it.packageName != "com.mick.voxreader" }
+            val candidates = if (nonVoxPlaying.isNotEmpty()) nonVoxPlaying else playingSessions
+            candidates.firstOrNull { isYouTubeMusicPackage(it.packageName) }
+                ?: candidates.firstOrNull { isKnownOrMusicPackage(it.packageName) }
+                ?: candidates.firstOrNull()
+        } else {
+            list?.firstOrNull { isYouTubeMusicPackage(it.packageName) }
+                ?: list?.firstOrNull { isKnownOrMusicPackage(it.packageName) }
+                ?: list?.firstOrNull { it.packageName != "com.mick.voxreader" }
+                ?: list?.firstOrNull()
+        }
+
+        Log.d("OrbitMusic", "Picked session package: ${best?.packageName ?: "none"}")
+
         if (best?.sessionToken != controller?.sessionToken) {
             controller?.unregisterCallback(callback)
             controller = best
@@ -339,11 +404,37 @@ class MusicControl(private val context: Context, private val settings: Settings)
         if (onComputer() || (settings.musicWhere == "computer" && spotify.connected)) return spotify.play(query)
         val wanted = MUSIC_APPS.firstOrNull { it.first == settings.musicApp }?.third
         // An app that's already open can be asked directly (Orbit stays on screen)
-        val open = try {
-            if (hasAccess()) sessions.getActiveSessions(listener) else emptyList()
-        } catch (e: SecurityException) {
+        val activeSessions = try {
+            if (hasAccess() && sessions != null) {
+                try {
+                    sessions.getActiveSessions(listener)
+                } catch (e: SecurityException) {
+                    Log.w("MusicControl", "SecurityException getting active sessions in play()", e)
+                    emptyList()
+                } catch (e: IllegalStateException) {
+                    Log.w("MusicControl", "IllegalStateException getting active sessions in play() (service binding/unbinding)", e)
+                    emptyList()
+                } catch (e: Exception) {
+                    Log.w("MusicControl", "Exception getting active sessions in play()", e)
+                    emptyList()
+                }
+            } else emptyList()
+        } catch (e: Exception) {
             emptyList()
-        }.firstOrNull { wanted == null || it.packageName == wanted || (isYouTubeMusicPackage(wanted) && isYouTubeMusicPackage(it.packageName)) }
+        }
+        val isYtWanted = wanted.isNullOrEmpty() || isYouTubeMusicPackage(wanted)
+        val open = if (isYtWanted) {
+            activeSessions.firstOrNull { it.packageName != "com.mick.voxreader" && isYouTubeMusicPackage(it.packageName) }
+                ?: activeSessions.firstOrNull { isYouTubeMusicPackage(it.packageName) }
+                ?: if (wanted.isNullOrEmpty()) {
+                    activeSessions.firstOrNull { it.packageName != "com.mick.voxreader" && isKnownOrMusicPackage(it.packageName) }
+                        ?: activeSessions.firstOrNull { it.packageName != "com.mick.voxreader" }
+                        ?: activeSessions.firstOrNull()
+                } else null
+        } else {
+            activeSessions.firstOrNull { it.packageName != "com.mick.voxreader" && it.packageName == wanted }
+                ?: activeSessions.firstOrNull { it.packageName == wanted }
+        }
         if (open != null && query.isNotBlank()) {
             open.transportControls.playFromSearch(query, Bundle())
             return "Demande envoyée à ${label(open.packageName)} de jouer « $query »"

@@ -293,6 +293,15 @@ class Sounds(private val settings: Settings) {
         }
     }
 
+    fun setVolume(multiplier: Float) {
+        val targetVolume = multiplier.coerceIn(0f, 1f)
+        for (track in activeTracks) {
+            runCatching {
+                track.setVolume(targetVolume)
+            }
+        }
+    }
+
     fun stop() {
         for (track in activeTracks) {
             try {
