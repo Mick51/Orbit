@@ -293,13 +293,7 @@ class Sounds(private val settings: Settings) {
         }
     }
 
-    fun release() {
-        try {
-            loader.shutdownNow()
-            playerExecutor.shutdownNow()
-        } catch (e: Exception) {
-            Log.w("Orbit", "Failed to shutdown executors in Sounds", e)
-        }
+    fun stop() {
         for (track in activeTracks) {
             try {
                 if (track.playState == AudioTrack.PLAYSTATE_PLAYING) {
@@ -307,9 +301,19 @@ class Sounds(private val settings: Settings) {
                 }
                 track.release()
             } catch (e: Exception) {
-                Log.w("Orbit", "Failed to release AudioTrack", e)
+                Log.w("Orbit", "Failed to stop AudioTrack in Sounds", e)
             }
         }
         activeTracks.clear()
+    }
+
+    fun release() {
+        try {
+            loader.shutdownNow()
+            playerExecutor.shutdownNow()
+        } catch (e: Exception) {
+            Log.w("Orbit", "Failed to shutdown executors in Sounds", e)
+        }
+        stop()
     }
 }

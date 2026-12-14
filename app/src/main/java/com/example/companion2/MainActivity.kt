@@ -33,6 +33,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -474,13 +475,17 @@ class MainActivity : ComponentActivity() {
                         },
                         onTryMove = { move ->
                             closeSettings()
+                            if (asleep || !hasWindowFocus() || lifecycle.currentState != Lifecycle.State.RESUMED || isChangingConfigurations) return@SettingsScreen
                             lifecycleScope.launch {
                                 delay(700)  // let the eyes appear first
+                                if (asleep || !hasWindowFocus() || lifecycle.currentState != Lifecycle.State.RESUMED || isChangingConfigurations) return@launch
                                 gemini.showExpression(move.name, move.ms)
                                 for ((at, sound) in move.sounds) {
                                     launch {
                                         delay((at * move.ms).toLong())
-                                        sounds.play(sound, 0.45f)
+                                        if (!asleep && hasWindowFocus() && lifecycle.currentState == Lifecycle.State.RESUMED && !isChangingConfigurations) {
+                                            sounds.play(sound, 0.45f)
+                                        }
                                     }
                                 }
                             }
@@ -819,6 +824,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStop() {
         super.onStop()
+        if (::sounds.isInitialized) sounds.stop()
         mic.stop()
         gemini.stop()
     }
@@ -973,12 +979,15 @@ class MainActivity : ComponentActivity() {
     // You sat down after being away: a double-take, a happy face, maybe the morning weather,
     // and a quick hello
     private fun arrived() {
+        if (asleep || !hasWindowFocus() || lifecycle.currentState != Lifecycle.State.RESUMED || isChangingConfigurations) return
         tracker.arrivedAt = System.currentTimeMillis()  // occasions show in the eyes again
         if (settings.focusing()) return  // focusing: just let them work
         gemini.showExpression("double_take", 1800)
         lifecycleScope.launch {
             delay(700)
-            sounds.play(Sound.BLIP, 0.8f)
+            if (!asleep && hasWindowFocus() && lifecycle.currentState == Lifecycle.State.RESUMED && !isChangingConfigurations) {
+                sounds.play(Sound.BLIP, 0.8f)
+            }
         }
         val today = LocalDate.now().toString()
         if (settings.weatherOn && settings.weatherTown.isNotBlank() &&
@@ -1048,8 +1057,9 @@ class MainActivity : ComponentActivity() {
 
     // Now and then (about every 15 minutes on average), it drifts off thinking about its hobby
     private fun maybeDaydream() {
+        if (asleep || !hasWindowFocus() || lifecycle.currentState != Lifecycle.State.RESUMED || isChangingConfigurations) return
         if (!settings.habits || !settings.innerLifeOn || settings.hobby.isBlank()) return
-        if (asleep || gemini.active || dozing() || settings.focusing() || music.playing) return
+        if (gemini.active || dozing() || settings.focusing() || music.playing) return
         if (System.currentTimeMillis() < sounds.hushedUntil || Random.nextInt(30) != 0) return
         gemini.showExpression("daydream", 5000)
         sounds.play(Sound.THINK, 0.4f)
@@ -1470,7 +1480,8 @@ class MainActivity : ComponentActivity() {
     // otherwise when it next sees you. Waits while a conversation is open or it's asleep.
     // Focus session: finished/FYI news is shown quietly; "needs you" and problems still speak.
     private fun deliverAgentNews() {
-        if (AgentNews.count() == 0 || asleep || showSettings || gemini.active || !personHere()) return
+        if (asleep || !hasWindowFocus() || lifecycle.currentState != Lifecycle.State.RESUMED || isChangingConfigurations) return
+        if (AgentNews.count() == 0 || showSettings || gemini.active || !personHere()) return
         val now = System.currentTimeMillis()
         // It came while you were away: you've just sat back down, after the news arrived
         val away = AgentNews.firstWaitingSince in 1 until tracker.arrivedAt
