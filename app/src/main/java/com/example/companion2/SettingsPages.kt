@@ -91,6 +91,38 @@ fun InfoCard(title: String, text: String, content: @Composable () -> Unit = {}) 
     }
 }
 
+@Composable
+private fun GeminiQuotaCard(gemini: GeminiLive) {
+    val links = LocalUriHandler.current
+    var quotaExhausted by remember { mutableStateOf(gemini.quotaExhausted) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            quotaExhausted = gemini.quotaExhausted
+            delay(1000)
+        }
+    }
+    if (quotaExhausted) {
+        InfoCard(
+            "Quotas Gemini épuisés (429)",
+            "Google Gemini a refusé la connexion car le quota est dépassé (erreur 429). Réessaie plus tard ou vérifie la facturation / clé API."
+        ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = {
+                    gemini.quotaExhausted = false
+                    quotaExhausted = false
+                }) {
+                    Text("Réinitialiser l'alerte")
+                }
+                OutlinedButton(onClick = {
+                    links.openUri("https://aistudio.google.com/apikey")
+                }) {
+                    Text("Gérer la clé API")
+                }
+            }
+        }
+    }
+}
+
 // ---- Orbit: who it is ----
 
 @Composable
@@ -107,6 +139,7 @@ fun OrbitPage(
     onTryMove: (IdleMove) -> Unit
 ) {
     val name = settings.companionName.ifBlank { "Orbit" }
+    GeminiQuotaCard(gemini)
     if (!gemini.hasKey()) {
         InfoCard("Pas encore de clé Gemini", "$name a besoin d'une clé gratuite pour parler. Ajoute-la sur la page de l'Appareil.")
     }
@@ -590,17 +623,10 @@ fun MusicPage(settings: Settings, player: MusicControl) {
 fun PrivacyPage(settings: Settings, people: People, calendar: DayCalendar) {
     val context = LocalContext.current
     val name = settings.companionName.ifBlank { "Orbit" }
+    var calendarDenied by remember { mutableStateOf(false) }
     val askCalendar = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
-        if (ok) {
-            settings.calendarOn = true
-        } else {
-            settings.calendarOn = false
-            val intent = android.content.Intent(
-                android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                android.net.Uri.fromParts("package", context.packageName, null)
-            )
-            context.startActivity(intent)
-        }
+        settings.calendarOn = ok
+        calendarDenied = !ok
     }
     var confirmWipe by remember { mutableStateOf(false) }
 
@@ -758,9 +784,35 @@ fun PrivacyPage(settings: Settings, people: People, calendar: DayCalendar) {
                 "petit rappel 10 minutes avant chaque événement.",
             settings.calendarOn
         ) { on ->
-            if (!on) settings.calendarOn = false
-            else if (calendar.allowed()) settings.calendarOn = true
-            else askCalendar.launch(android.Manifest.permission.READ_CALENDAR)
+            if (!on) {
+                settings.calendarOn = false
+                calendarDenied = false
+            } else if (calendar.allowed()) {
+                settings.calendarOn = true
+                calendarDenied = false
+            } else {
+                askCalendar.launch(android.Manifest.permission.READ_CALENDAR)
+            }
+        }
+        if (calendarDenied && !calendar.allowed()) {
+            Text(
+                "L'accès au calendrier est désactivé. Si besoin, ouvre les paramètres pour l'autoriser.",
+                color = Muted,
+                fontSize = 13.sp,
+                modifier = Modifier.padding(start = 16.dp, top = 4.dp, end = 16.dp)
+            )
+            TextButton(
+                onClick = {
+                    val intent = android.content.Intent(
+                        android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        android.net.Uri.fromParts("package", context.packageName, null)
+                    )
+                    context.startActivity(intent)
+                },
+                modifier = Modifier.padding(start = 8.dp)
+            ) {
+                Text("Ouvrir les paramètres")
+            }
         }
     }
 }
@@ -832,6 +884,8 @@ fun DevicePage(
     player: MusicControl,
     onFindScreen: () -> Unit
 ) {
+    GeminiQuotaCard(gemini)
+
     // A quick health check: everything important at a glance, refreshed every second
     StatusChecks(settings, gemini, heat, neck, player)
 
@@ -1000,6 +1054,9 @@ private fun statusChecks(
         ?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
     list += if (online) Check(1, "Internet") else Check(-1, "Pas d'internet : Orbit ne peut pas parler tant que ce n'est pas revenu")
     list += if (gemini.hasKey()) Check(1, "Clé Gemini ajoutée") else Check(-1, "Pas encore de clé Gemini (ci-dessous)")
+    if (gemini.quotaExhausted) {
+        list += Check(-1, "Quotas Gemini épuisés (429) · réessaie plus tard ou vérifie la facturation / clé API")
+    }
     // Camera and microphone
     val camera = allowed(android.Manifest.permission.CAMERA)
     val microphone = allowed(android.Manifest.permission.RECORD_AUDIO)

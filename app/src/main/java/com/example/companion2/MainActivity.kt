@@ -88,7 +88,7 @@ class MainActivity : ComponentActivity() {
     private val peopleExecutor = Executors.newSingleThreadExecutor()
     private var lastGestureCheck = 0L
     private var lastPeopleCheck = 0L
-    private val eventsWarned = mutableSetOf<Long>()  // calendar events it already gave a heads-up for
+    private val eventsWarned = mutableSetOf<String>()  // calendar events it already gave a heads-up for
     // When you sat down (for "time for a stretch"), and when it last suggested one
     private var sittingSince = System.currentTimeMillis()
     private var lastStretchNudge = 0L
@@ -121,6 +121,16 @@ class MainActivity : ComponentActivity() {
     private lateinit var agents: AgentBridge
     private val updates by lazy { Updates(settings, BuildConfig.VERSION_NAME) }
     private var lastAgentSpeech = 0L
+    @Volatile private var lastQuotaSoundAt = 0L
+
+    private fun notifyQuotaExhausted() {
+        gemini.status = "Quotas Gemini épuisés · réessaie plus tard"
+        val now = System.currentTimeMillis()
+        if (now - lastQuotaSoundAt > 60_000L) {
+            lastQuotaSoundAt = now
+            sounds.play(Sound.BLIP, 0.5f)
+        }
+    }
 
     // Dozing: awake, but nobody has been around for a while and no conversation is open
     private fun dozing() = !asleep && !gemini.active &&
@@ -279,22 +289,28 @@ class MainActivity : ComponentActivity() {
         wake.onHeard = {
             runOnUiThread {
                 // In settings it just shows it heard you (so you can test it there)
-                if (!showSettings && !asleep && !gemini.active && gemini.hasKey()) {
-                    tracker.touched()
-                    sounds.hushedUntil = 0L  // calling it by name ends a "shh"
-                    // The eyes stay calm while it connects, then glide into listening as one smooth
-                    // movement (see GeminiLive.listeningGlide): no flash on top of it, which made
-                    // two animations fight and the eyes stutter
-                    player.duck()
-                    // Starts listening straight away: whatever you say next is kept and passed on as
-                    // soon as it's connected ("Orby, what time is it?" in one go)
-                    val now = System.currentTimeMillis()
-                    sounds.repliedAt = now + 2000  // no "listening" chime over you as it connects
-                    if (settings.wakeReply) replies.prepareReplies(gemini.key(), settings.voice)
-                    gemini.start(fromWakeWord = true, fastEar = wake.fastEarActive)
-                    // It only says "Yes?" if you pause after its name (see checkReply)
-                    replyLoud = 0
-                    replyWantedAt = if (settings.wakeReply) now else 0L
+                if (!showSettings && !asleep && !gemini.active) {
+                    if (gemini.quotaExhausted) {
+                        notifyQuotaExhausted()
+                        return@runOnUiThread
+                    }
+                    if (gemini.hasKey()) {
+                        tracker.touched()
+                        sounds.hushedUntil = 0L  // calling it by name ends a "shh"
+                        // The eyes stay calm while it connects, then glide into listening as one smooth
+                        // movement (see GeminiLive.listeningGlide): no flash on top of it, which made
+                        // two animations fight and the eyes stutter
+                        player.duck()
+                        // Starts listening straight away: whatever you say next is kept and passed on as
+                        // soon as it's connected ("Orby, what time is it?" in one go)
+                        val now = System.currentTimeMillis()
+                        sounds.repliedAt = now + 2000  // no "listening" chime over you as it connects
+                        if (settings.wakeReply) replies.prepareReplies(gemini.key(), settings.voice)
+                        gemini.start(fromWakeWord = true, fastEar = wake.fastEarActive)
+                        // It only says "Yes?" if you pause after its name (see checkReply)
+                        replyLoud = 0
+                        replyWantedAt = if (settings.wakeReply) now else 0L
+                    }
                 }
             }
         }
@@ -474,6 +490,9 @@ class MainActivity : ComponentActivity() {
                                 !online -> {  // nothing to talk to: say so plainly
                                     gemini.status = "Hors ligne · pas d'internet"
                                     sounds.play(Sound.END, 0.4f)
+                                }
+                                gemini.quotaExhausted -> {
+                                    notifyQuotaExhausted()
                                 }
                                 else -> {
                                     player.duck()
@@ -766,8 +785,14 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        applyHanging()
         pinIfWanted()
         player.start()  // in case music access was just allowed
+    }
+
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        applyHanging()
     }
 
     override fun onStop() {
@@ -1195,10 +1220,11 @@ class MainActivity : ComponentActivity() {
     private fun checkCalendar() {
         val now = System.currentTimeMillis()
         for (event in calendar.today()) {
-            if (event.allDay || event.id in eventsWarned) continue
+            val occurrenceKey = "${event.id}_${event.start}"
+            if (event.allDay || occurrenceKey in eventsWarned) continue
             val until = event.start - now
             if (until in 1..10 * 60_000L) {
-                eventsWarned.add(event.id)
+                eventsWarned.add(occurrenceKey)
                 settings.addReminder(event.start, "${event.title} (commence maintenant)")
             }
         }
@@ -1520,9 +1546,13 @@ class MainActivity : ComponentActivity() {
         }
         if (elapsed >= 500) {
             replyWantedAt = 0L
-            val clip = replies.replyClip(settings.voice) ?: return
+            val clip = replies.replyClip(settings.voice)
             sounds.repliedAt = now
-            gemini.sayNow(clip)
+            if (clip != null) {
+                gemini.sayNow(clip)
+            } else {
+                gemini.keepAlive()
+            }
         }
     }
 

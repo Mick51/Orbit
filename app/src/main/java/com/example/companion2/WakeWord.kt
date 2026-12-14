@@ -26,14 +26,14 @@ const val WAKE_MODEL_URL = "https://alphacephei.com/vosk/models/$WAKE_MODEL_NAME
 
 // Some wake words aren't in the speech model's dictionary, or it tends to hear them as two
 // words, so they're listened for as the everyday words they sound like
-private val ORBY_FR = listOf("or bis", "or bi", "or bee", "au rugby", "hors bi", "orbite", "orbites")
+private val ORBY_FR = listOf("orbi", "or bis", "or bi", "or bee", "au rugby", "hors bi", "orbite", "orbites")
 private val SOUNDS_LIKE = mapOf(
     "orby" to ORBY_FR,
     "orbie" to ORBY_FR,
     "orbee" to ORBY_FR,
     "orbi" to ORBY_FR,
-    "orbit" to listOf("orbit", "or bit", "orbite", "orbites", "or bis", "or bi", "au rugby"),
-    "orbite" to listOf("orbite", "orbites", "or bis", "or bi")
+    "orbit" to listOf("orbit", "or bit", "orbite", "orbites", "or bis", "or bi", "au rugby", "hors bi"),
+    "orbite" to listOf("orbite", "orbites", "or bis", "or bi", "hors bi")
 )
 
 // Helper to normalize text (lowercase and remove accents) for robust Vosk matching
@@ -70,6 +70,7 @@ class WakeWord(private val context: Context, private val settings: Settings) {
     @Volatile var lastHeard = ""
     @Volatile var lastSoundAt = 0L
     @Volatile var lastWakeAt = 0L
+    private val earLock = Any()
     private val worker = Executors.newSingleThreadExecutor()
     private val queued = AtomicInteger(0)
     @Volatile private var model: Model? = null
@@ -80,7 +81,7 @@ class WakeWord(private val context: Context, private val settings: Settings) {
     @Volatile private var trainingEar: OrbitEar? = null
     val myVoiceFolder get() = File(context.filesDir, "my_voice")
     // Listening with its own fast model right now (not the speech recognizer)
-    val fastEarActive get() = ear != null && settings.fastWake && onlyOrbitNames(settings.wakePhrase)
+    val fastEarActive get() = synchronized(earLock) { ear?.takeIf { !it.closed } } != null && settings.fastWake && onlyOrbitNames(settings.wakePhrase)
     // Only touched on the worker thread: when the fast ear last fired or last thought "maybe"
     private var earFiredAt = 0L
     private var earMaybeAt = 0L
@@ -106,26 +107,36 @@ class WakeWord(private val context: Context, private val settings: Settings) {
 
     // Downloads the speech model (first time only) and loads it. Safe to call again.
     fun prepare() {
+        val mode = if (settings.fastWake && onlyOrbitNames(settings.wakePhrase)) "fastEar" else "Vosk"
+        Log.d("Orbit", "WakeWord.prepare(): mode=$mode, wakePhrase=${settings.wakePhrase}, fastWake=${settings.fastWake}, onlyOrbitNames=${onlyOrbitNames(settings.wakePhrase)}, isModelValid=${isModelValid()}")
+
         if (settings.fastWake && onlyOrbitNames(settings.wakePhrase)) {
-            if (ear == null) {
+            val currentEar = synchronized(earLock) { ear }
+            if (currentEar == null || currentEar.closed) {
                 try {
-                    ear = OrbitEar(context)
+                    synchronized(earLock) {
+                        ear = OrbitEar(context)
+                    }
                 } catch (e: Exception) {
                     Log.e("Orbit", "Fast wake word failed to load; using the speech recognizer", e)
                 }
             }
-            if (ear != null) {
+            if (synchronized(earLock) { ear?.takeIf { !it.closed } } != null) {
                 status = "Prêt (oreille rapide) · dis « ${settings.wakePhrase.trim()} »"
                 return
             }
         }
-        if (ear != null) {
-            try {
-                ear?.close()
-            } catch (e: Exception) {
-                Log.w("Orbit", "Failed to close ear", e)
-            }
+        val oldEar = synchronized(earLock) {
+            val e = ear
             ear = null
+            e
+        }
+        if (oldEar != null) {
+            worker.execute {
+                synchronized(earLock) {
+                    try { oldEar.close() } catch (e: Exception) { Log.w("Orbit", "Failed to close ear", e) }
+                }
+            }
         }
         if (model != null) {
             status = "Prêt (vocal FR) · dis « ${settings.wakePhrase.trim()} »"
@@ -192,8 +203,11 @@ class WakeWord(private val context: Context, private val settings: Settings) {
             queued.incrementAndGet()
             worker.execute {
                 try {
-                    val ear = trainingEar ?: return@execute
-                    if (t.feed(sound, ear.accept(sound))) finishTraining(t)
+                    val score = synchronized(earLock) {
+                        val e = trainingEar
+                        if (e == null || e.closed) null else e.accept(sound)
+                    }
+                    if (score != null && t.feed(sound, score)) finishTraining(t)
                 } catch (e: Exception) {
                     Log.e("Orbit", "Voice training failed", e)
                 } finally {
@@ -202,7 +216,7 @@ class WakeWord(private val context: Context, private val settings: Settings) {
             }
             return
         }
-        val fast = ear?.takeIf { settings.fastWake && onlyOrbitNames(settings.wakePhrase) }
+        val fast = synchronized(earLock) { ear?.takeIf { !it.closed && settings.fastWake && onlyOrbitNames(settings.wakePhrase) } }
         if (fast != null) {
             hear(fast, sound)
             return
@@ -219,36 +233,44 @@ class WakeWord(private val context: Context, private val settings: Settings) {
         queued.incrementAndGet()
         worker.execute {
             try {
-                val phrases = wakePhrases(settings.wakePhrase)
-                if (phrases.isEmpty()) return@execute
-                if (recognizer == null || phrases != phrasesInUse) {
-                    recognizer?.close()
-                    // Only the wake words, or "[unk]" (anything else)
-                    recognizer = Recognizer(loaded, 16000f, JSONArray(phrases + "[unk]").toString())
-                    phrasesInUse = phrases
-                }
-                val r = recognizer ?: return@execute
-                val finished = r.acceptWaveForm(sound, sound.size)
-                val result = JSONObject(if (finished) r.result else r.partialResult)
-                val heardRaw = result.optString("text").ifEmpty { result.optString("partial") }
-                val heard = normalizeText(heardRaw)
-                if (heardRaw.isNotBlank()) lastHeard = heardRaw
-                val normalizedPhrases = phrases.map { normalizeText(it) }
-                val firstWords = normalizedPhrases.map { it.substringBefore(" ") }.toSet()
-                val tokens = heard.split(Regex("\\s+")).filter { it.isNotEmpty() }
-                if (tokens.any { it in firstWords }) onMaybe?.invoke()
-                val matched = tokens.any { it in normalizedPhrases } ||
-                    tokens.zipWithNext { a, b -> "$a $b" }.any { it in normalizedPhrases }
-                if (matched) {
-                    r.reset()
-                    lastWakeAt = System.currentTimeMillis()
-                    onHeard?.invoke()
-                }
-            } catch (e: Exception) {
-                Log.e("Orbit", "Wake word listening failed", e)
+                listenWithVosk(loaded, sound)
             } finally {
                 queued.decrementAndGet()
             }
+        }
+    }
+
+    private fun listenWithVosk(loaded: Model, sound: ByteArray) {
+        try {
+            val phrases = wakePhrases(settings.wakePhrase)
+            if (phrases.isEmpty()) return
+            if (recognizer == null || phrases != phrasesInUse) {
+                recognizer?.close()
+                // Only the wake words, or "[unk]" (anything else)
+                recognizer = Recognizer(loaded, 16000f, JSONArray(phrases + "[unk]").toString())
+                phrasesInUse = phrases
+            }
+            val r = recognizer ?: return
+            val finished = r.acceptWaveForm(sound, sound.size)
+            val result = JSONObject(if (finished) r.result else r.partialResult)
+            val heardRaw = result.optString("text").ifEmpty { result.optString("partial") }
+            val heard = normalizeText(heardRaw)
+            if (heardRaw.isNotBlank()) lastHeard = heardRaw
+            val normalizedPhrases = phrases.map { normalizeText(it) }
+            val firstWords = normalizedPhrases.map { it.substringBefore(" ") }.toSet()
+            val tokens = heard.split(Regex("\\s+")).filter { it.isNotEmpty() }
+            if (tokens.any { it in firstWords }) onMaybe?.invoke()
+            val matched = normalizedPhrases.any { phrase -> heard.contains(phrase) } ||
+                tokens.any { it in normalizedPhrases } ||
+                tokens.zipWithNext { a, b -> "$a $b" }.any { it in normalizedPhrases }
+            if (matched) {
+                r.reset()
+                lastWakeAt = System.currentTimeMillis()
+                Log.d("Orbit", "WakeWord onHeard triggered: lastHeard=$lastHeard")
+                onHeard?.invoke()
+            }
+        } catch (e: Exception) {
+            Log.e("Orbit", "Wake word listening failed", e)
         }
     }
 
@@ -262,22 +284,35 @@ class WakeWord(private val context: Context, private val settings: Settings) {
         }
         stopTraining()
         myVoiceFolder.deleteRecursively()  // new takes replace the old ones
-        trainingEar = fresh
+        synchronized(earLock) {
+            trainingEar = fresh
+        }
         return VoiceTraining(myVoiceFolder).also { training = it }
     }
 
     fun stopTraining() {
         training = null
-        val old = trainingEar
-        trainingEar = null
-        worker.execute { old?.close() }
+        val old = synchronized(earLock) {
+            val t = trainingEar
+            trainingEar = null
+            t
+        }
+        if (old != null) {
+            worker.execute {
+                synchronized(earLock) {
+                    try { old.close() } catch (e: Exception) { Log.w("Orbit", "Failed to close training ear", e) }
+                }
+            }
+        }
     }
 
     // All 10 takes are in: use the new setting, and go back to listening as usual
     private fun finishTraining(t: VoiceTraining) {
         settings.earThreshold = t.threshold
         stopTraining()
-        ear?.reset()
+        synchronized(earLock) {
+            ear?.takeIf { !it.closed }?.reset()
+        }
     }
 
     // The fast ear: scores the sound every 80 ms. Answers once, then ignores itself for a moment
@@ -294,7 +329,16 @@ class WakeWord(private val context: Context, private val settings: Settings) {
                 if (gap) {
                     earStreak = 0
                 }
-                val score = fast.accept(sound) ?: return@execute
+                val score = synchronized(earLock) {
+                    if (fast.closed || ear != fast) null else fast.accept(sound)
+                }
+                if (score == null) {
+                    val loaded = model
+                    if (loaded != null && (fast.closed || ear != fast)) {
+                        listenWithVosk(loaded, sound)
+                    }
+                    return@execute
+                }
                 val now = System.currentTimeMillis()
                 if (now - earFiredAt < 1500) return@execute
                 if (score >= EAR_MAYBE) {
@@ -312,12 +356,25 @@ class WakeWord(private val context: Context, private val settings: Settings) {
                 if (isInstant || earStreak >= 2) {
                     earStreak = 0
                     earFiredAt = now
-                    fast.reset()
+                    synchronized(earLock) {
+                        if (ear == fast && !fast.closed) fast.reset()
+                    }
                     lastWakeAt = now
+                    Log.d("Orbit", "WakeWord onHeard triggered: lastHeard=$lastHeard")
                     onHeard?.invoke()
                 }
             } catch (e: Exception) {
-                Log.e("Orbit", "Fast wake word listening failed", e)
+                Log.e("Orbit", "Fast wake word listening failed; falling back to Vosk", e)
+                synchronized(earLock) {
+                    try { fast.close() } catch (_: Exception) {}
+                    if (ear == fast) ear = null
+                }
+                val loaded = model
+                if (loaded != null) {
+                    listenWithVosk(loaded, sound)
+                } else if (!preparing) {
+                    prepare()
+                }
             } finally {
                 queued.decrementAndGet()
             }

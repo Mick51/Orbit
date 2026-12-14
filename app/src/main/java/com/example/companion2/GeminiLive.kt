@@ -55,6 +55,8 @@ class GeminiLive(
     audio: AudioManager
 ) {
     @Volatile var status = TAP_HINT
+    @Volatile var quotaExhausted: Boolean = false
+    @Volatile var quotaMessage: String = ""
     private val client = OkHttpClient.Builder()
         .readTimeout(0, TimeUnit.MILLISECONDS)  // conversations stay open
         .pingInterval(20, TimeUnit.SECONDS)
@@ -230,6 +232,7 @@ class GeminiLive(
     // the conversation uses
     fun sayNow(pcm: ByteArray) {
         muteUntil = System.currentTimeMillis() + pcm.size / 2 * 1000L / VoiceSamples.SAMPLE_RATE + 150
+        lastActivity = System.currentTimeMillis()
         speaker.play(pcm)
     }
 
@@ -261,6 +264,7 @@ class GeminiLive(
             return
         }
         connectStartedAt = System.currentTimeMillis()
+        lastActivity = System.currentTimeMillis()
         if (continuing) ConvoLog.note("Reconnected to Google") else ConvoLog.begin(startReason(greet, fromWakeWord))
         continuing = false
         skipChunks = if (fromWakeWord) (if (fastEar) 2 else 4) else 0
@@ -1219,6 +1223,8 @@ class GeminiLive(
         if (webSocket != socket) return  // message from an old conversation
         val message = JSONObject(text)
         if (message.has("setupComplete")) {
+            quotaExhausted = false
+            quotaMessage = ""
             readyAt = System.currentTimeMillis()
             ready = true
             if (warm) return  // connected early: waits quietly to see if its name comes
@@ -1254,8 +1260,8 @@ class GeminiLive(
             if (System.currentTimeMillis() >= muteUntil) {
                 addToTranscript("Them", words)
                 ConvoLog.heard(words)
+                lastActivity = System.currentTimeMillis()
                 if (words.isNotBlank()) {  // real words, not just a noise: now it waits for the reply
-                    lastActivity = System.currentTimeMillis()
                     if (!speaker.busy()) waitingForReply = true
                 }
             }
@@ -1267,6 +1273,7 @@ class GeminiLive(
             replyFinished = false
             caption = (caption + words).takeLast(160)
             captionAt = System.currentTimeMillis()
+            lastActivity = System.currentTimeMillis()
         }
         if (content.optBoolean("turnComplete")) replyFinished = true
         val parts = content.optJSONObject("modelTurn")?.optJSONArray("parts") ?: return
@@ -1637,16 +1644,22 @@ class GeminiLive(
     private fun ended(webSocket: WebSocket, why: String, transient: Boolean = false) {
         if (webSocket != socket) return
         socket = null
+        val text = why.lowercase()
+        val isQuota = "quota" in text || "exhausted" in text || "rate" in text || "429" in text || quotaExhausted
+        if (isQuota) {
+            quotaExhausted = true
+            quotaMessage = "Quotas Gemini épuisés"
+        }
         // Refused before it got going: first try without the newer features, then without
         // web search (Google's examples say search may not combine with other tools)
-        if (!ready && usingNatural && offlineAt < System.currentTimeMillis() - 2000) {
+        if (!ready && usingNatural && offlineAt < System.currentTimeMillis() - 2000 && !isQuota) {
             naturalAccepted = false
             continuing = true
             start()
             status = "Connexion…"
             return
         }
-        if (!ready && usingSearch && offlineAt < System.currentTimeMillis() - 2000) {  // there are always other tools now (voice commands)
+        if (!ready && usingSearch && offlineAt < System.currentTimeMillis() - 2000 && !isQuota) {  // there are always other tools now (voice commands)
             searchAccepted = false
             continuing = true
             start()
@@ -1655,7 +1668,7 @@ class GeminiLive(
         }
         // A hiccup on Google's side or the network: quietly try again (twice at most), carrying
         // on the same conversation if it had started
-        if (transient && retries < 2) {
+        if (transient && retries < 2 && !isQuota) {
             retries++
             ready = false
             speaker.stop()
@@ -1682,16 +1695,21 @@ class GeminiLive(
         speaker.stop()
         speaker.endConversation()
         ConvoLog.end(why)
-        status = "$why  ·  $TAP_HINT"
+        val explicitMessage = if (isQuota) "Quotas Gemini épuisés · réessaie plus tard" else why
+        status = "$explicitMessage  ·  $TAP_HINT"
     }
 
     // What went wrong, in plain words (the details go to the log)
     private fun friendlyReason(code: Int, detail: String): String {
         val text = detail.lowercase()
+        val isQuota = "quota" in text || "exhausted" in text || "rate" in text || code == 429
+        if (isQuota) {
+            quotaExhausted = true
+            quotaMessage = "Quotas Gemini épuisés"
+        }
         return when {
             code == 1000 -> "À bientôt"
-            "quota" in text || "exhausted" in text || "rate" in text || code == 429 ->
-                "J'ai beaucoup parlé aujourd'hui. Mon forfait gratuit Google se renouvelle bientôt"
+            isQuota -> "Quotas Gemini épuisés · réessaie plus tard"
             "api key" in text || "permission" in text || code == 401 || code == 403 ->
                 "Ma clé ne fonctionne pas. Vérifie les paramètres (appui long)"
             "model" in text && ("not found" in text || "not supported" in text) ->

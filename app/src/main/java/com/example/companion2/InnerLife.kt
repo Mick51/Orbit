@@ -46,8 +46,15 @@ class InnerLife(private val settings: Settings, private val currentKey: () -> St
                 status = "Terminé pour aujourd'hui"
             } catch (e: Exception) {
                 Log.e("Orbit", "Devoirs échoués", e)
-                retryAt = System.currentTimeMillis() + 3 * 60 * 60 * 1000L
-                status = "Les devoirs n'ont pas fonctionné : ${e.message ?: e.javaClass.simpleName}"
+                val msg = e.message.orEmpty().lowercase()
+                val isQuota = "429" in msg || "quota" in msg || "exhausted" in msg || "rate" in msg || "aucune réponse" in msg
+                if (isQuota) {
+                    retryAt = System.currentTimeMillis() + 6 * 60 * 60 * 1000L
+                    status = "Quotas Gemini épuisés · devoirs reportés"
+                } else {
+                    retryAt = System.currentTimeMillis() + 6 * 60 * 60 * 1000L
+                    status = "Les devoirs n'ont pas fonctionné : ${e.message ?: e.javaClass.simpleName} (nouvelle tentative plus tard)"
+                }
             } finally {
                 working = false
             }

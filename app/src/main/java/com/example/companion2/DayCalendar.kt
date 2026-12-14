@@ -19,19 +19,54 @@ import java.util.Locale
 class DayCalendar(private val context: Context, private val settings: Settings) {
     data class Event(val id: Long, val title: String, val start: Long, val end: Long, val allDay: Boolean)
 
+    private var debuggedCalendars = false
+
+    private fun debugCalendars() {
+        if (debuggedCalendars) return
+        debuggedCalendars = true
+        if (!allowed()) return
+        try {
+            val uri = CalendarContract.Calendars.CONTENT_URI
+            val projection = arrayOf(
+                CalendarContract.Calendars._ID,
+                CalendarContract.Calendars.CALENDAR_DISPLAY_NAME,
+                CalendarContract.Calendars.ACCOUNT_NAME
+            )
+            val selection = "${CalendarContract.Calendars.VISIBLE} = 1"
+            context.contentResolver.query(uri, projection, selection, null, null)?.use { c ->
+                while (c.moveToNext()) {
+                    val id = c.getLong(0)
+                    val displayName = c.getString(1)
+                    val accountName = c.getString(2)
+                    Log.d("Orbit", "Visible calendar: ID=$id, CALENDAR_DISPLAY_NAME=$displayName, ACCOUNT_NAME=$accountName")
+                }
+            }
+        } catch (e: Exception) {
+            Log.w("Orbit", "Failed to query visible calendars", e)
+        }
+    }
+
     fun allowed() = ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CALENDAR) ==
         PackageManager.PERMISSION_GRANTED
 
     // Today's events (all-day ones first), or nothing if it's off or not allowed
     fun today(): List<Event> {
-        if (!settings.calendarOn || !allowed()) return emptyList()
+        debugCalendars()
         val zone = ZoneId.systemDefault()
-        val from = LocalDate.now().atStartOfDay(zone).toInstant().toEpochMilli()
-        val to = LocalDate.now().plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
+        val localToday = LocalDate.now(zone)
+        val dayStart = localToday.atStartOfDay(zone).toInstant().toEpochMilli()
+        val dayEnd = localToday.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
+        val from = localToday.minusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
+        val to = localToday.plusDays(2).atStartOfDay(zone).toInstant().toEpochMilli()
+
+        Log.d("Orbit", "DayCalendar.today(): calendarOn=${settings.calendarOn}, allowed=${allowed()}, from=$from, to=$to")
+        if (!settings.calendarOn || !allowed()) return emptyList()
+
         val uri = CalendarContract.Instances.CONTENT_URI.buildUpon().also {
             ContentUris.appendId(it, from)
             ContentUris.appendId(it, to)
         }.build()
+        val selection = "${CalendarContract.Events.DELETED} = 0 AND ${CalendarContract.Calendars.VISIBLE} = 1"
         val events = mutableListOf<Event>()
         try {
             context.contentResolver.query(
@@ -41,24 +76,32 @@ class DayCalendar(private val context: Context, private val settings: Settings) 
                     CalendarContract.Instances.BEGIN, CalendarContract.Instances.END,
                     CalendarContract.Instances.ALL_DAY
                 ),
-                null, null, CalendarContract.Instances.BEGIN
+                selection, null, CalendarContract.Instances.BEGIN
             )?.use { c ->
                 while (c.moveToNext()) {
-                    events.add(
-                        Event(
-                            id = c.getLong(0),
-                            title = c.getString(1)?.trim().orEmpty().ifBlank { "(sans titre)" },
-                            start = c.getLong(2),
-                            end = c.getLong(3),
-                            allDay = c.getInt(4) == 1
-                        )
-                    )
+                    val id = c.getLong(0)
+                    val title = c.getString(1)?.trim().orEmpty().ifBlank { "(sans titre)" }
+                    val start = c.getLong(2)
+                    val end = c.getLong(3)
+                    val allDay = c.getInt(4) == 1
+
+                    val isToday = if (allDay) {
+                        Instant.ofEpochMilli(start).atZone(ZoneId.of("UTC")).toLocalDate() == localToday
+                    } else {
+                        start in dayStart until dayEnd
+                    }
+
+                    if (isToday) {
+                        events.add(Event(id, title, start, end, allDay))
+                    }
                 }
             }
         } catch (e: Exception) {
             Log.w("Orbit", "Couldn't read the calendar", e)
         }
-        return events.sortedWith(compareBy({ !it.allDay }, { it.start }))
+        val sorted = events.sortedWith(compareBy({ !it.allDay }, { it.start }))
+        Log.d("Orbit", "DayCalendar.today(): found ${sorted.size} events: ${sorted.map { "${it.title}(allDay=${it.allDay})" }}")
+        return sorted
     }
 
     // Today's events as short lines for Orbit, e.g. "2:00 PM–3:00 PM: Dentist"

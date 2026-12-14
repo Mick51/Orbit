@@ -171,6 +171,7 @@ fun Face(
     var status by remember { mutableStateOf("") }
     var statusAlpha by remember { mutableFloatStateOf(1f) }
     var statusChanged by remember { mutableLongStateOf(0L) }
+    var lastQuotaSoundAt by remember { mutableLongStateOf(0L) }
     // Captions: what Orbit is saying, shown while it talks and briefly after
     var caption by remember { mutableStateOf("") }
     var captionAlpha by remember { mutableFloatStateOf(0f) }
@@ -373,8 +374,17 @@ fun Face(
                 status = newStatus
                 statusChanged = now
             }
-            // Fully visible for 6 seconds after a change, then fades out over 1 second
-            statusAlpha = if (settings.showHints) {
+            if (gemini.quotaExhausted) {
+                if (now - lastQuotaSoundAt > 60_000L) {
+                    lastQuotaSoundAt = now
+                    sounds.play(Sound.BLIP, 0.5f)
+                }
+            }
+            // Fully visible for 6 seconds after a change, then fades out over 1 second,
+            // or stays clearly visible while Gemini quota is exhausted.
+            statusAlpha = if (gemini.quotaExhausted) {
+                1f
+            } else if (settings.showHints) {
                 (1f - (now - statusChanged - 6000) / 1000f).coerceIn(0f, 1f)
             } else 0f
             // Captions stay up while it talks, then fade 3 seconds after the last words

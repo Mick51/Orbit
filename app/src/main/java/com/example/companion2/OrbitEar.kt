@@ -6,7 +6,6 @@ import ai.onnxruntime.OrtSession
 import android.content.Context
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
-import java.nio.FloatBuffer
 
 // A small model trained just for Orbit's own name ("Orbit", "Orby", "Or-bee"), built with
 // openWakeWord's method. Unlike the speech recognizer, it doesn't wait for a whole word to be
@@ -18,6 +17,10 @@ import java.nio.FloatBuffer
 //         -> speech embedding (96 numbers describing the last 0.76 s)
 //         -> Orbit model (looks at the last 16 embeddings: one score from 0 to 1)
 class OrbitEar(context: Context) : AutoCloseable {
+    private val lock = Any()
+    @Volatile var closed = false
+        private set
+
     private val env = OrtEnvironment.getEnvironment()
     private val options = OrtSession.SessionOptions().apply { setIntraOpNumThreads(1) }
     private val melModel = load(context, "wake/melspectrogram.onnx")
@@ -31,7 +34,8 @@ class OrbitEar(context: Context) : AutoCloseable {
 
     // Feed it 16 kHz, 16-bit mono sound (any length). Returns the newest score (0 to 1), or
     // null if there wasn't enough new sound to score yet.
-    fun accept(pcm: ByteArray): Float? {
+    fun accept(pcm: ByteArray): Float? = synchronized(lock) {
+        if (closed) return null
         val samples = ByteBuffer.wrap(pcm).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer()
         var score: Float? = null
         while (samples.hasRemaining()) {
@@ -49,7 +53,8 @@ class OrbitEar(context: Context) : AutoCloseable {
     }
 
     // Forget what it's heard (after it wakes, so the same "Orbit" can't wake it twice)
-    fun reset() {
+    fun reset() = synchronized(lock) {
+        if (closed) return
         mel.clear()
         embeddings.clear()
         sound.fill(0)
@@ -57,9 +62,11 @@ class OrbitEar(context: Context) : AutoCloseable {
     }
 
     private fun step(): Float? {
+        if (closed) return null
         // 1. Mel spectrogram of the newest 110 ms (the model takes raw 16-bit values as floats)
         val raw = FloatArray(sound.size) { sound[it].toFloat() }
         val frames = run(melModel, raw, longArrayOf(1, raw.size.toLong()))
+        if (frames.isEmpty()) return null
         for (f in 0 until frames.size / MEL_BANDS) {
             mel.addLast(FloatArray(MEL_BANDS) { frames[f * MEL_BANDS + it] / 10f + 2f })
         }
@@ -69,22 +76,36 @@ class OrbitEar(context: Context) : AutoCloseable {
         // 2. One speech embedding from the last 76 mel frames
         val window = FloatArray(MEL_WINDOW * MEL_BANDS)
         mel.forEachIndexed { i, frame -> frame.copyInto(window, i * MEL_BANDS) }
-        embeddings.addLast(run(embedModel, window, longArrayOf(1, MEL_WINDOW.toLong(), MEL_BANDS.toLong(), 1)))
+        val embed = run(embedModel, window, longArrayOf(1, MEL_WINDOW.toLong(), MEL_BANDS.toLong(), 1))
+        if (embed.isEmpty()) return null
+        embeddings.addLast(embed)
         while (embeddings.size > EMBEDDINGS) embeddings.removeFirst()
         if (embeddings.size < EMBEDDINGS) return null
 
         // 3. Is that "Orbit"?
         val features = FloatArray(EMBEDDINGS * EMBEDDING_SIZE)
         embeddings.forEachIndexed { i, e -> e.copyInto(features, i * EMBEDDING_SIZE) }
-        return run(wakeModel, features, longArrayOf(1, EMBEDDINGS.toLong(), EMBEDDING_SIZE.toLong()))[0]
+        val wakeOut = run(wakeModel, features, longArrayOf(1, EMBEDDINGS.toLong(), EMBEDDING_SIZE.toLong()))
+        return if (wakeOut.isNotEmpty()) wakeOut[0] else null
     }
 
     private fun run(session: OrtSession, input: FloatArray, shape: LongArray): FloatArray {
+        if (closed) return FloatArray(0)
         val name = session.inputNames.first()
-        OnnxTensor.createTensor(env, FloatBuffer.wrap(input), shape).use { tensor ->
+        val buffer = ByteBuffer.allocateDirect(input.size * 4)
+            .order(ByteOrder.nativeOrder())
+            .asFloatBuffer()
+            .apply {
+                put(input)
+                rewind()
+            }
+        OnnxTensor.createTensor(env, buffer, shape).use { tensor ->
             session.run(mapOf(name to tensor)).use { result ->
-                val out = (result[0] as OnnxTensor).floatBuffer
-                return FloatArray(out.remaining()).also { out.get(it) }
+                if (result.size() > 0 && result[0] is OnnxTensor) {
+                    val out = (result[0] as OnnxTensor).floatBuffer
+                    return FloatArray(out.remaining()).also { out.get(it) }
+                }
+                return FloatArray(0)
             }
         }
     }
@@ -93,10 +114,16 @@ class OrbitEar(context: Context) : AutoCloseable {
         env.createSession(context.assets.open(asset).use { it.readBytes() }, options)
 
     override fun close() {
-        melModel.close()
-        embedModel.close()
-        wakeModel.close()
-        options.close()
+        synchronized(lock) {
+            if (closed) return
+            closed = true
+            mel.clear()
+            embeddings.clear()
+            try { melModel.close() } catch (_: Exception) {}
+            try { embedModel.close() } catch (_: Exception) {}
+            try { wakeModel.close() } catch (_: Exception) {}
+            try { options.close() } catch (_: Exception) {}
+        }
     }
 
     companion object {

@@ -47,7 +47,7 @@ import androidx.compose.ui.unit.sp
 // Shown once, after Orbit's very first wake-up. Every step can be skipped, and so can the
 // whole thing ("Skip setup", top right); everything here is also in settings.
 
-private class Step(val title: String, val text: String, val next: String = "Next")
+private class Step(val title: String, val text: String, val next: String = "Suivant")
 
 @Composable
 fun Welcome(settings: Settings, gemini: GeminiLive, onDone: () -> Unit) {
