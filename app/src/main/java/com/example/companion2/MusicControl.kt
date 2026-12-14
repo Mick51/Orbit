@@ -4,6 +4,7 @@ import androidx.core.graphics.get
 import androidx.core.graphics.scale
 import androidx.core.net.toUri
 import android.app.SearchManager
+import android.content.ActivityNotFoundException
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -29,6 +30,16 @@ import kotlin.concurrent.thread
 // Android only lets an app see and control other apps' music if it has "Notification access".
 // This (empty) listener is what that permission is granted to; Orbit never reads notifications.
 class MusicListener : NotificationListenerService()
+
+// Default list of YouTube Music packages, prioritizing ReVanced variants before official
+val DEFAULT_YOUTUBE_MUSIC_PACKAGES = listOf(
+    "app.revanced.android.apps.youtube.music",
+    "app.rvx.android.apps.youtube.music",
+    "com.vanced.android.apps.youtube.music",
+    "app.revanced.android.youtube.music",
+    "com.bapis.youtube.music",
+    "com.google.android.apps.youtube.music",
+)
 
 // The music apps Orbit knows by name ("" = whichever is around)
 val MUSIC_APPS = listOf(
@@ -56,6 +67,27 @@ class MusicControl(private val context: Context, private val settings: Settings)
     // Orbit's own radio and soundscapes (no account, no app)
     val orbit = OrbitAudio(context).also {
         it.onStarted = { name, kind -> songStarted(name, if (kind == "radio") "radio" else "Orbit sounds") }
+    }
+
+    // Configurable/extensible list of YouTube Music packages
+    var customYouTubeMusicPackages: List<String> = emptyList()
+
+    fun getYouTubeMusicPackages(): List<String> =
+        (customYouTubeMusicPackages + DEFAULT_YOUTUBE_MUSIC_PACKAGES).distinct()
+
+    fun isYouTubeMusicPackage(pkg: String?): Boolean =
+        (pkg != null && pkg in getYouTubeMusicPackages())
+
+    fun findInstalledPackage(pkg: String): String? {
+        if (isYouTubeMusicPackage(pkg)) {
+            for (candidate in getYouTubeMusicPackages()) {
+                if (context.packageManager.getLaunchIntentForPackage(candidate) != null) {
+                    return candidate
+                }
+            }
+            return null
+        }
+        return if (context.packageManager.getLaunchIntentForPackage(pkg) != null) pkg else null
     }
 
     // What's playing on the phone right now
@@ -87,13 +119,45 @@ class MusicControl(private val context: Context, private val settings: Settings)
     // The music apps on this phone that Orbit knows by name
     fun installedApps(): List<String> = MUSIC_APPS.filter { (_, _, pkg) -> pkg != null && isInstalled(pkg) }.map { it.second }
 
-    fun isInstalled(pkg: String) = context.packageManager.getLaunchIntentForPackage(pkg) != null
+    fun isInstalled(pkg: String): Boolean = findInstalledPackage(pkg) != null
 
     // Linking a music account: open the app (to sign in), or its Play Store page to get it
     fun openOrGet(pkg: String) {
-        val intent = context.packageManager.getLaunchIntentForPackage(pkg)
-            ?: Intent(Intent.ACTION_VIEW, "https://play.google.com/store/apps/details?id=$pkg".toUri())
-        context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        val targetPkg = findInstalledPackage(pkg)
+        if (targetPkg != null) {
+            val launchIntent = context.packageManager.getLaunchIntentForPackage(targetPkg)
+            if (launchIntent != null) {
+                try {
+                    context.startActivity(launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    return
+                } catch (e: ActivityNotFoundException) {
+                    Log.w("MusicControl", "ActivityNotFoundException launching $targetPkg", e)
+                } catch (e: SecurityException) {
+                    Log.w("MusicControl", "SecurityException launching $targetPkg", e)
+                } catch (e: Exception) {
+                    Log.w("MusicControl", "Exception launching $targetPkg", e)
+                }
+            }
+        }
+        openPlayStoreFallback(pkg)
+    }
+
+    private fun openPlayStoreFallback(pkg: String) {
+        val marketUri = "market://details?id=$pkg".toUri()
+        val webUri = "https://play.google.com/store/apps/details?id=$pkg".toUri()
+
+        val marketIntent = Intent(Intent.ACTION_VIEW, marketUri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val webIntent = Intent(Intent.ACTION_VIEW, webUri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+
+        try {
+            context.startActivity(marketIntent)
+        } catch (e: Exception) {
+            try {
+                context.startActivity(webIntent)
+            } catch (e2: Exception) {
+                Log.e("MusicControl", "Failed to open Play Store fallback for package $pkg", e2)
+            }
+        }
     }
 
     // Sleep timer: when to stop (0 = off), and the volume to put back afterwards
@@ -192,7 +256,9 @@ class MusicControl(private val context: Context, private val settings: Settings)
 
     private fun clean(text: String) = text.replace("|", "/").replace("\n", " ").trim()
 
-    private fun label(pkg: String): String = MUSIC_APPS.firstOrNull { it.third == pkg }?.second ?: try {
+    private fun label(pkg: String): String = MUSIC_APPS.firstOrNull {
+        it.third == pkg || (isYouTubeMusicPackage(pkg) && isYouTubeMusicPackage(it.third))
+    }?.second ?: try {
         context.packageManager.getApplicationLabel(context.packageManager.getApplicationInfo(pkg, 0)).toString()
     } catch (e: Exception) {
         pkg
@@ -277,7 +343,7 @@ class MusicControl(private val context: Context, private val settings: Settings)
             if (hasAccess()) sessions.getActiveSessions(listener) else emptyList()
         } catch (e: SecurityException) {
             emptyList()
-        }.firstOrNull { wanted == null || it.packageName == wanted }
+        }.firstOrNull { wanted == null || it.packageName == wanted || (isYouTubeMusicPackage(wanted) && isYouTubeMusicPackage(it.packageName)) }
         if (open != null && query.isNotBlank()) {
             open.transportControls.playFromSearch(query, Bundle())
             return "Demande envoyée à ${label(open.packageName)} de jouer « $query »"
@@ -289,9 +355,10 @@ class MusicControl(private val context: Context, private val settings: Settings)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         // Pick one app ourselves (the chosen one, else the first linked app that takes requests),
         // so Android never pops up "open with…"
-        val target = wanted ?: MUSIC_APPS.mapNotNull { it.third }.firstOrNull { pkg ->
-            isInstalled(pkg) && Intent(intent).setPackage(pkg).resolveActivity(context.packageManager) != null
-        }
+        val target = (wanted?.let { findInstalledPackage(it) }) ?: MUSIC_APPS.mapNotNull { it.third }.firstOrNull { pkg ->
+            val installedPkg = findInstalledPackage(pkg)
+            installedPkg != null && Intent(intent).setPackage(installedPkg).resolveActivity(context.packageManager) != null
+        }?.let { findInstalledPackage(it) }
         if (target != null) intent.setPackage(target)
         if (target == null || intent.resolveActivity(context.packageManager) == null) {
             // No music app: the radio can still play something like it

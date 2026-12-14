@@ -45,6 +45,11 @@
         </intent>
         <package android:name="com.spotify.music" />
         <package android:name="com.google.android.apps.youtube.music" />
+        <package android:name="app.revanced.android.apps.youtube.music" />
+        <package android:name="app.rvx.android.apps.youtube.music" />
+        <package android:name="com.vanced.android.apps.youtube.music" />
+        <package android:name="app.revanced.android.youtube.music" />
+        <package android:name="com.bapis.youtube.music" />
         <package android:name="com.amazon.mp3" />
         <package android:name="com.apple.android.music" />
         <package android:name="deezer.android.app" />
