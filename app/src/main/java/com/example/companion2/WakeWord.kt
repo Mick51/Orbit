@@ -25,14 +25,14 @@ const val WAKE_MODEL_URL = "https://alphacephei.com/vosk/models/$WAKE_MODEL_NAME
 
 // Some wake words aren't in the speech model's dictionary, or it tends to hear them as two
 // words, so they're listened for as the everyday words they sound like
-private val ORBY_FR = listOf("orbi", "or bis", "or bi", "or bee", "au rugby", "hors bi", "orbite", "orbites")
+private val ORBY_FR = listOf("orbi", "orbie", "orbee", "orbit", "orbite", "orbites", "or bit")
 private val SOUNDS_LIKE = mapOf(
     "orby" to ORBY_FR,
     "orbie" to ORBY_FR,
     "orbee" to ORBY_FR,
     "orbi" to ORBY_FR,
-    "orbit" to listOf("orbit", "or bit", "orbite", "orbites", "or bis", "or bi", "au rugby", "hors bi"),
-    "orbite" to listOf("orbite", "orbites", "or bis", "or bi", "hors bi")
+    "orbit" to ORBY_FR,
+    "orbite" to ORBY_FR
 )
 
 // Helper to normalize text (lowercase and remove accents) for robust Vosk matching
@@ -348,24 +348,27 @@ class WakeWord(private val context: Context, private val settings: Settings) {
                 if (now - earFiredAt < 1500) return@execute
                 if (score >= EAR_MAYBE) {
                     lastHeard = "A ressemblé à %d %% à son nom".format((score * 100).toInt())
+                    Log.d("Orbit", "WakeWord maybe threshold reached: score=$score, earStreak=$earStreak")
                     if (now - earMaybeAt > 1000) {
                         earMaybeAt = now
                         onMaybe?.invoke()
                     }
                 }
-                // Hybrid triggering: sure twice in a row OR instant trigger if score is high enough
                 val sure = settings.earThreshold.coerceIn(LOWEST_EAR_THRESHOLD, STANDARD_EAR_THRESHOLD)
-                val instantThreshold = (sure * 1.35f).coerceAtMost(0.45f)
-                val isInstant = score >= instantThreshold
-                earStreak = if (score >= sure) earStreak + 1 else 0
-                if (isInstant || earStreak >= 2) {
+                if (score >= sure) {
+                    earStreak++
+                    Log.d("Orbit", "WakeWord sure threshold reached: score=$score, earStreak=$earStreak, sure=$sure")
+                } else {
+                    earStreak = 0
+                }
+                if (earStreak >= 2) {
                     earStreak = 0
                     earFiredAt = now
                     synchronized(earLock) {
                         if (ear == fast && !fast.closed) fast.reset()
                     }
                     lastWakeAt = now
-                    Log.d("Orbit", "WakeWord onHeard triggered: lastHeard=$lastHeard")
+                    Log.d("Orbit", "WakeWord onHeard triggered: score=$score, earStreak=$earStreak, lastHeard=$lastHeard")
                     onHeard?.invoke()
                 }
             } catch (e: Exception) {
@@ -388,7 +391,7 @@ class WakeWord(private val context: Context, private val settings: Settings) {
 }
 
 // How sure the fast ear must be (0 to 1): enough to drop the music, enough to answer
-private const val EAR_MAYBE = 0.15f
+private const val EAR_MAYBE = 0.22f
 
 // Passes data straight through, reporting how many bytes have gone by (for download progress)
 private class CountingStream(input: InputStream, private val onProgress: (Long) -> Unit) :

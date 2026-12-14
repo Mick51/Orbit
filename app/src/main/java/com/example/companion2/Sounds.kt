@@ -3,13 +3,12 @@ package com.example.companion2
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
-import android.os.Handler
-import android.os.Looper
 import android.util.Log
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 import kotlin.math.PI
 import kotlin.math.exp
+import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
 import kotlin.math.sin
@@ -44,10 +43,10 @@ enum class Sound {
 
 class Sounds(private val settings: Settings) {
     private val rate = 44100
-    private val handler = Handler(Looper.getMainLooper())
     private val random = java.util.Random(7)
     private val clips = ConcurrentHashMap<Sound, ShortArray>()
     private val loader = Executors.newSingleThreadExecutor()
+    private val playerExecutor = Executors.newCachedThreadPool()
     private val activeTracks = ConcurrentHashMap.newKeySet<AudioTrack>()
 
     // After a "shh": only reminders and timers make a sound until then (ms)
@@ -76,9 +75,9 @@ class Sounds(private val settings: Settings) {
     private val bell get() = listOf(1f to 1f, 2f to 0.35f, 2.76f to 0.25f, 5.4f to 0.08f)
 
     // volume: 0..1 on top of the volume chosen in settings
-    fun play(sound: Sound, volume: Float = 1f) {
+    fun play(sound: Sound, volume: Float = 1f, force: Boolean = false) {
         if (!settings.soundsOn) return
-        if (System.currentTimeMillis() < hushedUntil && sound != Sound.CHIME && sound != Sound.TIMER) return
+        if (!force && System.currentTimeMillis() < hushedUntil && sound != Sound.CHIME && sound != Sound.TIMER) return
         val ready = clips[sound]
         if (ready != null) {
             playData(ready, volume)
@@ -93,41 +92,43 @@ class Sounds(private val settings: Settings) {
     private fun playData(data: ShortArray, volume: Float) {
         if (!settings.soundsOn) return
         lastPlayedAt = System.currentTimeMillis() + data.size * 1000L / rate
-        try {
-            val track = AudioTrack.Builder()
-                .setAudioAttributes(
-                    AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_MEDIA)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                        .build()
-                )
-                .setAudioFormat(
-                    AudioFormat.Builder()
-                        .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
-                        .setSampleRate(rate)
-                        .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
-                        .build()
-                )
-                .setTransferMode(AudioTrack.MODE_STATIC)
-                .setBufferSizeInBytes(data.size * 2)
-                .build()
-            if (track.state != AudioTrack.STATE_INITIALIZED) {
-                track.release()
-                return
-            }
-            track.write(data, 0, data.size)
-            track.setVolume((settings.soundVolume * volume).coerceIn(0f, 1f))
-            activeTracks.add(track)
-            track.play()
-            handler.postDelayed({
+        playerExecutor.execute {
+            try {
+                val track = AudioTrack.Builder()
+                    .setAudioAttributes(
+                        AudioAttributes.Builder()
+                            .setUsage(AudioAttributes.USAGE_MEDIA)
+                            .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                            .build()
+                    )
+                    .setAudioFormat(
+                        AudioFormat.Builder()
+                            .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                            .setSampleRate(rate)
+                            .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                            .build()
+                    )
+                    .setTransferMode(AudioTrack.MODE_STREAM)
+                    .setBufferSizeInBytes(max(data.size * 2, AudioTrack.getMinBufferSize(rate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT)))
+                    .build()
+                if (track.state != AudioTrack.STATE_INITIALIZED) {
+                    track.release()
+                    return@execute
+                }
+                track.setVolume((settings.soundVolume * volume).coerceIn(0f, 1f))
+                activeTracks.add(track)
+                track.play()
+                track.write(data, 0, data.size)
+                val durationMs = data.size * 1000L / rate + 150L
+                Thread.sleep(durationMs)
                 activeTracks.remove(track)
                 runCatching {
                     if (track.playState == AudioTrack.PLAYSTATE_PLAYING) track.stop()
                     track.release()
                 }
-            }, data.size * 1000L / rate + 300)
-        } catch (e: Exception) {
-            Log.w("Orbit", "Couldn't play a sound", e)
+            } catch (e: Exception) {
+                Log.w("Orbit", "Couldn't play a sound", e)
+            }
         }
     }
 
@@ -233,7 +234,13 @@ class Sounds(private val settings: Settings) {
             smooth += a * (out[i] - smooth)
             out[i] = smooth
         }
-        return ShortArray(out.size) { (tanh(out[it] * 1.2f) * 0.9f * 32767f).toInt().toShort() }
+        var maxPeak = 0f
+        for (v in out) {
+            val abs = kotlin.math.abs(v)
+            if (abs > maxPeak) maxPeak = abs
+        }
+        val gain = if (maxPeak > 0.0001f) min(0.85f / maxPeak, 4.5f) else 1f
+        return ShortArray(out.size) { (tanh(out[it] * gain) * 0.9f * 32767f).toInt().toShort() }
     }
 
     // A note gliding from one pitch to another, starting at `at` seconds and lasting `length`:
@@ -289,8 +296,9 @@ class Sounds(private val settings: Settings) {
     fun release() {
         try {
             loader.shutdownNow()
+            playerExecutor.shutdownNow()
         } catch (e: Exception) {
-            Log.w("Orbit", "Failed to shutdown loader in Sounds", e)
+            Log.w("Orbit", "Failed to shutdown executors in Sounds", e)
         }
         for (track in activeTracks) {
             try {

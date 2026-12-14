@@ -201,7 +201,7 @@ class MainActivity : ComponentActivity() {
         sounds = Sounds(settings)
         weather = Weather(settings)
         // Orbit Desk on your computer, so it can look at your screen when you ask
-        desk = DeskLink(settings)
+        desk = DeskLink(settings, applicationContext)
         gemini.desk = desk
         // News from coding agents and scripts on the computer, through Orbit Desk
         agents = AgentBridge(settings, desk, ::agentStatus) { news -> runOnUiThread { onAgentNews(news) } }
@@ -293,7 +293,7 @@ class MainActivity : ComponentActivity() {
         // (it comes back after 3 seconds if that wasn't its name)
         wake.onMaybe = {
             // Sounds like its name: connect early (not facing it, the voice onset didn't count)
-            if (!asleep && !gemini.active && gemini.hasKey()) gemini.prewarm()
+            if (!asleep && !gemini.active && !gemini.connecting && gemini.hasKey()) gemini.prewarm()
             runOnUiThread {
                 if (player.playing && !gemini.active) {
                     maybeCalledAt = System.currentTimeMillis()
@@ -311,7 +311,7 @@ class MainActivity : ComponentActivity() {
         wake.onHeard = {
             runOnUiThread {
                 // In settings it just shows it heard you (so you can test it there)
-                if (!showSettings && !asleep && !gemini.active) {
+                if (!showSettings && !asleep && !gemini.active && !gemini.connecting) {
                     if (gemini.quotaExhausted) {
                         notifyQuotaExhausted()
                         return@runOnUiThread
@@ -1554,7 +1554,7 @@ class MainActivity : ComponentActivity() {
     private fun checkReply(level: Float) {
         val at = replyWantedAt
         if (at == 0L) return
-        if (!gemini.active) {
+        if (!gemini.active || gemini.speaking()) {
             replyWantedAt = 0L
             return
         }
@@ -1571,6 +1571,7 @@ class MainActivity : ComponentActivity() {
         }
         if (elapsed >= 500) {
             replyWantedAt = 0L
+            if (gemini.speaking()) return
             val clip = replies.replyClip(settings.voice)
             sounds.repliedAt = now
             if (clip != null) {
@@ -1591,7 +1592,12 @@ class MainActivity : ComponentActivity() {
         quietSince = 0L
         // You've started talking while facing it: probably to it, so connect to Google now. If it's
         // "Orby, …", the conversation is ready sooner; if not, the connection closes by itself.
-        if (wasQuiet && tracker.seesFace() && !asleep && !showSettings && !gemini.active && gemini.hasKey()) gemini.prewarm()
+        val validLevel = level > maxOf(settings.voiceThreshold * 1.4f, 0.08f)
+        val personAllowed = !settings.peopleOn || people.names().isEmpty() ||
+            people.current == null || people.current.equals(settings.userName.trim(), ignoreCase = true)
+        if (wasQuiet && validLevel && personAllowed && tracker.seesFace() && !asleep && !showSettings && !gemini.active && !gemini.connecting && gemini.hasKey()) {
+            gemini.prewarm()
+        }
         if (!wasQuiet || now - lastPerkAt < 2500 || !tracker.seesFace()) return
         lastPerkAt = now
         runOnUiThread {

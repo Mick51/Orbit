@@ -113,23 +113,26 @@ class Speaker(private val audio: AudioManager) {
         inConversation = true
         audioThread.execute {
             try {
-                audio.mode = AudioManager.MODE_IN_COMMUNICATION
-                // Use the loudspeaker, not the earpiece you'd hold to your ear
-                if (Build.VERSION.SDK_INT >= 31) {
-                    audio.availableCommunicationDevices
-                        .firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER }
-                        ?.let { audio.setCommunicationDevice(it) }
+                if (call) {
+                    audio.mode = AudioManager.MODE_IN_COMMUNICATION
+                    // Use the loudspeaker, not the earpiece you'd hold to your ear
+                    if (Build.VERSION.SDK_INT >= 31) {
+                        audio.availableCommunicationDevices
+                            .firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER }
+                            ?.let { audio.setCommunicationDevice(it) }
+                    } else {
+                        audio.isSpeakerphoneOn = true
+                    }
                 } else {
-                    audio.isSpeakerphoneOn = true
+                    audio.mode = AudioManager.MODE_NORMAL
                 }
             } catch (e: Exception) {
-                Log.w("Orbit", "Couldn't switch to call mode", e)
+                Log.w("Orbit", "Couldn't switch audio mode", e)
             }
         }
     }
 
     fun endConversation() {
-        if (!inConversation) return
         callMode = false
         inConversation = false
         audioThread.execute {

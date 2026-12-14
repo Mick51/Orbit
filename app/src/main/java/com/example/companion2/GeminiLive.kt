@@ -245,6 +245,7 @@ class GeminiLive(
 
     // Something's happening (e.g. it's looking around for the screen): don't end from the quiet
     fun keepAlive() {
+        if (speaker.busy()) return
         lastActivity = System.currentTimeMillis()
     }
 
@@ -259,7 +260,9 @@ class GeminiLive(
     // on once it's connected, so you can say it all in one go ("Orby, what time is it?").
     // `fastEar`: its own wake word model fires ~70 ms after the name ends, so only 100 ms is
     // skipped (the very end of the name); the speech recognizer is later, 200 ms.
+    @Synchronized
     fun start(greet: String? = null, fromWakeWord: Boolean = false, fastEar: Boolean = true) {
+        Log.d("Orbit", "start: greet=$greet, fromWakeWord=$fromWakeWord, fastEar=$fastEar")
         if (socket != null) {
             // Already connected early: this conversation takes it over
             if (warm && fromWakeWord && greet == null) claimWarm(fastEar)
@@ -288,6 +291,7 @@ class GeminiLive(
         val request = Request.Builder().url(url).header("x-goog-api-key", apiKey).build()
         socket = client.newWebSocket(request, object : WebSocketListener() {
             override fun onOpen(webSocket: WebSocket, response: Response) {
+                Log.d("Orbit", "WebSocket opened (start)")
                 webSocket.send(setupMessage())
             }
 
@@ -322,13 +326,16 @@ class GeminiLive(
 
     // Opens the connection a moment early (see `warm`). At most once every 20 seconds, and only
     // when nothing else is going on. Closes again after 4 seconds unless its name comes.
+    @Synchronized
     fun prewarm() {
         val now = System.currentTimeMillis()
         if (!settings.connectEarly || socket != null || retryPending || now - lastWarmAt < 20_000) return
         val apiKey = currentKey()
         if (apiKey.isBlank()) return
+        Log.d("Orbit", "prewarm")
         lastWarmAt = now
         warm = true
+        greeting = null
         wokenByName = true  // it's expecting its name, so the instructions say "no greeting"
         connectStartedAt = now
         usingSearch = settings.webSearch && searchAccepted
@@ -338,6 +345,7 @@ class GeminiLive(
         val request = Request.Builder().url(url).header("x-goog-api-key", apiKey).build()
         val ws = client.newWebSocket(request, object : WebSocketListener() {
             override fun onOpen(webSocket: WebSocket, response: Response) {
+                Log.d("Orbit", "WebSocket opened (prewarm)")
                 webSocket.send(setupMessage())
             }
 
@@ -360,12 +368,17 @@ class GeminiLive(
         socket = ws
         thread(name = "gemini-warm") {
             Thread.sleep(4000)
-            if (warm && socket == ws) dropWarm(ws)  // its name didn't come
+            if (warm && socket == ws) {
+                Log.d("Orbit", "prewarm auto-closing (claimWarm was not called)")
+                dropWarm(ws)  // its name didn't come
+            }
         }
     }
 
     // Its name came: the early connection becomes the conversation
+    @Synchronized
     private fun claimWarm(fastEar: Boolean) {
+        Log.d("Orbit", "claimWarm")
         warm = false
         ConvoLog.begin("You said its name (already connected)")
         skipChunks = 0
@@ -381,6 +394,7 @@ class GeminiLive(
     @Synchronized
     private fun dropWarm(ws: WebSocket) {
         if (socket != ws || !warm) return
+        Log.d("Orbit", "dropWarm")
         warm = false
         socket = null
         ready = false
@@ -396,7 +410,9 @@ class GeminiLive(
         else -> "Il a démarré tout seul : ${greet.trim().removePrefix("(").take(120)}"
     }
 
+    @Synchronized
     fun stop(why: String = TAP_HINT) {
+        Log.d("Orbit", "stop: why=$why")
         if ((socket != null && !warm) || retryPending) ConvoLog.end(why)
         warm = false
         writeDiary()
@@ -485,6 +501,7 @@ class GeminiLive(
     // Google is about to close this connection: open a new one that carries on the conversation
     private fun reconnect(old: WebSocket) {
         if (old != socket) return
+        Log.d("Orbit", "WebSocket reconnecting")
         ready = false
         socket = null
         old.close(1000, "reconnecting")
@@ -1041,6 +1058,11 @@ class GeminiLive(
         )
         append(settings.personality)
         append("\n\n$TRUTHFUL")
+        append(
+            "\n\nAdopte immédiatement le rôle de compagnon de bureau familier. " +
+                "N'utilise jamais de formule de démonstration ou d'introduction formelle (comme « Bonjour, je suis prêt pour votre démonstration »). " +
+                "Si aucun message clair ne t'est adressé ou si le tour est vide ou ambigu, garde le silence et attends."
+        )
         if (wokenByName) {
             append(
                 "\n\nOn vient de t'appeler par ton nom pour démarrer cette conversation. " +
@@ -1308,6 +1330,7 @@ class GeminiLive(
         val parts = content.optJSONObject("modelTurn")?.optJSONArray("parts") ?: return
         for (i in 0 until parts.length()) {
             val audio = parts.getJSONObject(i).optJSONObject("inlineData") ?: continue
+            if (warm) continue
             waitingForReply = false
             lastActivity = System.currentTimeMillis()
             speaker.play(Base64.decode(audio.getString("data"), Base64.DEFAULT))
@@ -1316,6 +1339,10 @@ class GeminiLive(
 
     // Sends Orbit a typed message, as if you'd said it (used for the greeting)
     private fun say(webSocket: WebSocket, text: String) {
+        if (speaker.busy() || text.isBlank() || warm) {
+            Log.d("Orbit", "say skipped: speaker busy, text blank, or warm connection")
+            return
+        }
         val turn = JSONObject()
             .put("role", "user")
             .put("parts", JSONArray().put(JSONObject().put("text", text)))

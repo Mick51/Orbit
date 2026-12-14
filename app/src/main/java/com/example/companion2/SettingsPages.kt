@@ -92,7 +92,7 @@ fun InfoCard(title: String, text: String, content: @Composable () -> Unit = {}) 
 }
 
 @Composable
-private fun GeminiQuotaCard(gemini: GeminiLive) {
+fun GeminiQuotaCard(gemini: GeminiLive) {
     val links = LocalUriHandler.current
     var quotaExhausted by remember { mutableStateOf(gemini.quotaExhausted) }
     var quotaMessage by remember { mutableStateOf(gemini.quotaMessage) }
@@ -127,203 +127,9 @@ private fun GeminiQuotaCard(gemini: GeminiLive) {
     }
 }
 
-// ---- Orbit: who it is ----
-
-@Composable
-fun OrbitPage(
-    settings: Settings,
-    mic: Microphone,
-    gemini: GeminiLive,
-    wake: WakeWord,
-    life: InnerLife,
-    sounds: Sounds,
-    weather: Weather,
-    gestures: Gestures,
-    onHatch: () -> Unit,
-    onTryMove: (IdleMove) -> Unit
-) {
-    val name = settings.companionName.ifBlank { "Orbit" }
-    GeminiQuotaCard(gemini)
-    if (!gemini.hasKey()) {
-        InfoCard("Pas encore de clé Gemini", "$name a besoin d'une clé gratuite pour parler. Ajoute-la sur la page de l'Appareil.")
-    }
-
-    SettingTitle("Nom", "Comment il s'appelle.")
-    OutlinedTextField(
-        value = settings.companionName,
-        onValueChange = { settings.companionName = it },
-        singleLine = true,
-        modifier = Modifier.fillMaxWidth()
-    )
-
-    SettingTitle("Voix", "Appuie sur une voix pour l'entendre.")
-    VoicePicker(settings, gemini)
-
-    SettingTitle("Personnalité", "Comment il se comporte et parle.")
-    ChoiceRow {
-        PERSONALITIES.forEach { (label, text) ->
-            Choice(label, settings.personality == text) { settings.personality = text }
-        }
-    }
-
-    val lively = settings.liveliness
-    SettingTitle(
-        "Niveau d'activité : " + when {
-            lively < 0.08f -> "Immobile"
-            lively < 0.4f -> "Calme"
-            lively < 0.75f -> "Équilibré"
-            else -> "Vif"
-        },
-        "Ce que $name fait de lui-même : regards, petites habitudes, bâillements, lucioles. Tout à gauche, il se contente d'observer."
-    )
-    Slider(
-        value = lively,
-        onValueChange = {
-            settings.liveliness = it
-            settings.habits = it >= 0.08f
-        },
-        valueRange = 0f..1f
-    )
-
-    SwitchSetting(
-        "Parler en disant \"Orby\"",
-        "Écoute son nom, uniquement sur le téléphone, avec un petit modèle entraîné juste pour son nom " +
-            "(les autres mots de réveil téléchargent un modèle vocal gratuit de 40 Mo la première fois). Ou touche simplement les yeux.",
-        settings.wakeWordOn
-    ) {
-        settings.wakeWordOn = it
-        if (it) wake.prepare()
-    }
-    if (settings.wakeWordOn) {
-        SwitchSetting(
-            "Oreille rapide pour son nom",
-            "Un petit modèle entraîné juste pour \"Orbit\", \"Orby\" et \"Or-bee\" : il réagit dès que " +
-                "tu as fini de dire son nom. Désactive-le pour utiliser la reconnaissance vocale classique plus lente " +
-                "(nécessaire pour d'autres mots de réveil).",
-            settings.fastWake
-        ) {
-            settings.fastWake = it
-            wake.prepare()
-        }
-        if (settings.fastWake) LearnMyVoice(settings, wake, name)
-        SwitchSetting(
-            "Connexion anticipée",
-            "Quand tu commences à parler à $name en le regardant, il se connecte à Google immédiatement, donc " +
-                "si tu dis son nom, il est prêt plus vite. Rien n'est envoyé tant que tu ne dis pas son nom.",
-            settings.connectEarly
-        ) { settings.connectEarly = it }
-        SwitchSetting(
-            "Répondre \"Oui ?\" à l'appel",
-            "Dit un rapide \"Oui ?\" ou \"Mm-hm ?\" de sa propre voix dès qu'il entend son nom. Enregistré " +
-                "une fois avec la voix choisie et conservé sur le téléphone.",
-            settings.wakeReply
-        ) { settings.wakeReply = it }
-        WakeWordCheck(wake)
-    }
-
-    SwitchSetting(
-        "Dire bonjour à mon arrivée",
-        "Quand il te voit après une absence. Cela lance une courte conversation.",
-        settings.greet
-    ) { settings.greet = it }
-
-    // Reminders and timers set by voice, with a way to cancel each
-    val pending = settings.reminderList()
-    if (pending.isNotEmpty()) {
-        SettingTitle("Rappels et minuteurs", "Définis à la voix. À l'heure prévue, $name sonne et te le dit.")
-        val clock = java.time.format.DateTimeFormatter.ofPattern("EEE HH:mm", java.util.Locale.FRENCH)
-        pending.forEach { reminder ->
-            val time = java.time.Instant.ofEpochMilli(reminder.first).atZone(java.time.ZoneId.systemDefault())
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("${clock.format(time)}   ${reminder.second}", color = Ink, modifier = Modifier.weight(1f))
-                TextButton(onClick = { settings.removeReminder(reminder) }) { Text("Annuler") }
-            }
-        }
-    }
-
-    MoreOptions("Discussion") {
-        SettingTitle("Personnalité, en mots", "Change les mots si tu le souhaites. Prend effet à la prochaine conversation.")
-        OutlinedTextField(
-            value = settings.personality,
-            onValueChange = { settings.personality = it },
-            minLines = 3,
-            modifier = Modifier.fillMaxWidth()
-        )
-        SwitchSetting(
-            "Me laisser interrompre",
-            "Parler par-dessus $name en plein milieu d'une phrase. Les conversations se déroulent comme un appel en haut-parleur pour qu'il puisse " +
-                "annuler son propre écho. Désactive si ça n'arrête pas de s'interrompre tout seul.",
-            settings.allowInterrupt
-        ) { settings.allowInterrupt = it }
-        SwitchSetting(
-            "Conversation naturelle",
-            "Répond en fonction du ton de ta voix, et reste silencieux quand tu parles à quelqu'un d'autre. " +
-                "Se désactive si ta clé ne le supporte pas.",
-            settings.naturalTalk
-        ) { settings.naturalTalk = it }
-        SwitchSetting("Recherche web", "Lui permet de chercher des choses actuelles comme les infos et les scores.", settings.webSearch) {
-            settings.webSearch = it
-        }
-        SwitchSetting("Expressions", "Montre ses sentiments avec ses yeux pendant qu'il parle.", settings.expressions) {
-            settings.expressions = it
-        }
-        SwitchSetting(
-            "Bouche animée",
-            "Affiche une bouche holographique qui bouge en rythme avec la voix d'Orbit.",
-            settings.mouthOn
-        ) { settings.mouthOn = it }
-        SwitchSetting("Sous-titres", "Affiche ce qu'il dit sous forme de texte pendant qu'il parle.", settings.captions) {
-            settings.captions = it
-        }
-        SwitchSetting(
-            "Astuces en bas",
-            "Le petit texte qui s'efface comme • parler   •• dormir   — paramètres.",
-            settings.showHints
-        ) { settings.showHints = it }
-        if (settings.greet) {
-            SettingTitle("Dire bonjour après une absence de : ${settings.greetAfter.toInt()} minutes", "")
-            Slider(value = settings.greetAfter, onValueChange = { settings.greetAfter = it }, valueRange = 2f..60f)
-        }
-        SettingTitle(
-            "Fin après silence : ${settings.quietTimeout.toInt()} secondes",
-            "Une conversation se termine d'elle-même après ce délai sans que personne ne parle, pour économiser ton forfait gratuit."
-        )
-        Slider(value = settings.quietTimeout, onValueChange = { settings.quietTimeout = it }, valueRange = 10f..120f)
-        SettingTitle(
-            "Détection vocale",
-            "La barre représente le microphone ; la ligne blanche indique le volume considéré comme de la parole. Monte-la si " +
-                "les bruits de fond s'activent, descends-la s'il manque ta voix."
-        )
-        LevelMeter(mic, settings.voiceThreshold)
-        Slider(value = settings.voiceThreshold, onValueChange = { settings.voiceThreshold = it }, valueRange = 0.02f..0.5f)
-        if (settings.wakeWordOn) {
-            SettingTitle("Mots de réveil", "Sépare-les par des virgules, comme \"orbit, orby\".")
-            OutlinedTextField(
-                value = settings.wakePhrase,
-                onValueChange = {
-                    settings.wakePhrase = it
-                    wake.prepare()
-                },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
-            )
-        }
-    }
-
-    MoreOptions("Météo") { WeatherSettings(settings, weather) }
-
-    MoreOptions("Sons et habitudes") {
-        SoundsAndHabits(settings, sounds, weather, gestures, onTryMove)
-    }
-
-    MoreOptions("Sa propre vie") {
-        OwnLife(settings, life, onHatch)
-    }
-}
-
 // The live wake-word check: is sound reaching it, and what does it hear?
 @Composable
-private fun WakeWordCheck(wake: WakeWord) {
+fun WakeWordCheck(wake: WakeWord) {
     var wakeStatus by remember { mutableStateOf(wake.status) }
     var wakeCheck by remember { mutableStateOf("") }
     var replyStatus by remember { mutableStateOf(VoiceSamples.replyStatus) }
@@ -348,7 +154,7 @@ private fun WakeWordCheck(wake: WakeWord) {
 }
 
 @Composable
-private fun SoundsAndHabits(
+fun SoundsAndHabits(
     settings: Settings,
     sounds: Sounds,
     weather: Weather,
@@ -378,7 +184,7 @@ private fun SoundsAndHabits(
                 "Fin de parole" to Sound.END, "Rappel" to Sound.CHIME, "Minuterie" to Sound.TIMER,
                 "Sommeil" to Sound.SIGH, "Bâillement" to Sound.YAWN, "Ronronnement" to Sound.PURR
             )) {
-                OutlinedButton(onClick = { sounds.play(sound) }) { Text(label) }
+                OutlinedButton(onClick = { sounds.play(sound, force = true) }) { Text(label) }
             }
         }
     }
@@ -408,7 +214,7 @@ private fun SoundsAndHabits(
 }
 
 @Composable
-private fun WeatherSettings(settings: Settings, weather: Weather) {
+fun WeatherSettings(settings: Settings, weather: Weather) {
     val name = settings.companionName.ifBlank { "Orbit" }
     var town by remember { mutableStateOf(settings.weatherTown) }
     var result by remember { mutableStateOf("") }
@@ -461,7 +267,7 @@ private fun WeatherSettings(settings: Settings, weather: Weather) {
 }
 
 @Composable
-private fun OwnLife(settings: Settings, life: InnerLife, onHatch: () -> Unit) {
+fun OwnLife(settings: Settings, life: InnerLife, onHatch: () -> Unit) {
     val name = settings.companionName.ifBlank { "Orbit" }
     var lifeStatus by remember { mutableStateOf(life.status) }
     LaunchedEffect(Unit) {
@@ -676,6 +482,8 @@ fun PrivacyPage(settings: Settings, people: People, calendar: DayCalendar) {
             settings.diaryOn
         ) { settings.diaryOn = it }
     }
+
+    KnowWhosWho(settings, people)
     MoreOptions("Voir ce dont $name se souvient") {
         SettingTitle("Ton nom", "")
         OutlinedTextField(
@@ -786,7 +594,6 @@ fun PrivacyPage(settings: Settings, people: People, calendar: DayCalendar) {
                 settings.noticeThings
             ) { settings.noticeThings = it }
         }
-        KnowWhosWho(settings, people)
         SwitchSetting(
             "Mon calendrier",
             "Lit les événements du jour depuis le calendrier de ce téléphone, pour connaître ta journée et faire un " +
@@ -828,7 +635,6 @@ fun PrivacyPage(settings: Settings, people: People, calendar: DayCalendar) {
 
 @Composable
 private fun KnowWhosWho(settings: Settings, people: People) {
-    val name = settings.companionName.ifBlank { "Orbit" }
     var peopleStatus by remember { mutableStateOf(people.status) }
     var meetingNow by remember { mutableStateOf(false) }
     var newPerson by remember { mutableStateOf("") }
@@ -844,9 +650,8 @@ private fun KnowWhosWho(settings: Settings, people: People) {
         }
     }
     SwitchSetting(
-        "Savoir qui est qui",
-        "$name apprend les visages de ton foyer (« Orby, voici Sarah ») et salue chacun par son nom. Il garde " +
-            "une « empreinte » de visage (des nombres, pas une photo) sur le téléphone. Ce n'est pas un système de sécurité.",
+        "Reconnaître qui est qui",
+        "Reconnaît les visages présentés devant la caméra. Il n'y a pas de reconnaissance vocale par personne mais une présentation faciale à voix haute (Dis « C'est [Prénom] » devant la caméra.).",
         settings.peopleOn
     ) { on ->
         settings.peopleOn = on
@@ -1107,74 +912,5 @@ private fun statusChecks(
     return list
 }
 
-// "Teach it your voice": say its name 10 times; it learns how sure its ear should be for you
-@Composable
-fun LearnMyVoice(settings: Settings, wake: WakeWord, name: String) {
-    var training by remember { mutableStateOf(wake.training) }
-    var takes by remember { mutableIntStateOf(0) }
-    var ready by remember { mutableStateOf(false) }
-    var last by remember { mutableFloatStateOf(0f) }
-    var result by remember { mutableStateOf("") }
-    var hasRecordings by remember { mutableStateOf(wake.myVoiceFolder.list()?.isNotEmpty() == true) }
-    // Follow the training while it runs (it happens on the wake word's own thread)
-    LaunchedEffect(training) {
-        val t = training ?: return@LaunchedEffect
-        while (true) {
-            takes = t.takes
-            ready = t.ready
-            last = t.lastScore
-            if (t.done) {
-                result = t.result
-                hasRecordings = true
-                training = null
-                break
-            }
-            delay(200)
-        }
-    }
-    val custom = settings.earThreshold < 0.30f
-    SettingTitle(
-        "Apprends-lui ta voix",
-        "Dis « ${settings.wakePhrase.split(",").first().trim().replaceFirstChar { it.uppercase() }} » " +
-            "$TRAINING_TAKES fois, en faisant une pause entre chaque, et $name apprendra à quoi ressemble ta voix à son " +
-            "oreille. Les enregistrements restent sur ce téléphone." +
-            if (custom) " Actuellement réglé pour ta voix." else ""
-    )
-    val t = training
-    if (t != null) {
-        Text(
-            when {
-                !ready -> "Préparation…"
-                takes == 0 -> "Dis-le maintenant"
-                else -> "$takes sur $TRAINING_TAKES  ·  dernier : ${(last * 100).toInt()} % sûr"
-            },
-            color = Accent
-        )
-        OutlinedButton(onClick = {
-            wake.stopTraining()
-            training = null
-        }) { Text("Arrêter") }
-    } else {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = {
-                result = ""
-                training = wake.startTraining()
-                if (training == null) result = "Impossible de démarrer : l'oreille rapide n'est pas encore prête."
-            }) { Text(if (custom) "Apprends-lui encore" else "Démarrer") }
-            if (custom) {
-                OutlinedButton(onClick = {
-                    settings.earThreshold = 0.30f
-                    result = "Retour au réglage standard."
-                }) { Text("Réinitialiser") }
-            }
-        }
-        if (result.isNotEmpty()) Text(result, color = Accent, fontSize = 14.sp)
-        if (hasRecordings) {
-            TextButton(onClick = {
-                wake.myVoiceFolder.deleteRecursively()
-                hasRecordings = false
-            }) { Text("Supprimer mes enregistrements") }
-        }
-    }
-}
+
 

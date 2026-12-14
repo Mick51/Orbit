@@ -693,6 +693,25 @@ fun DrawScope.drawMouth(
     if (alpha <= 0.001f) return
 
     val effectiveOpen = (mouthOpen * (1f + 0.25f * syllable)).coerceIn(0f, 1f)
+    val style = settings.mouthStyle.ifBlank { "arc" }
+
+    when (style) {
+        "equalizer" -> drawEqualizerMouth(center, width, effectiveOpen, syllable, strokeWidth, alpha, time, settings)
+        "oval" -> drawOvalMouth(center, width, effectiveOpen, syllable, strokeWidth, alpha, time, settings)
+        else -> drawArcMouth(center, width, effectiveOpen, syllable, strokeWidth, alpha, time, settings)
+    }
+}
+
+private fun DrawScope.drawArcMouth(
+    center: Offset,
+    width: Float,
+    effectiveOpen: Float,
+    syllable: Float,
+    strokeWidth: Float,
+    alpha: Float,
+    time: Float,
+    settings: Settings
+) {
     val w = width * (1f + 0.08f * syllable)
 
     val leftX = center.x - w / 2f
@@ -791,6 +810,158 @@ fun DrawScope.drawMouth(
             color = Color.White,
             alpha = 0.75f * alpha,
             style = Stroke(strokeWidth * 0.15f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        )
+    }
+}
+
+private fun DrawScope.drawOvalMouth(
+    center: Offset,
+    width: Float,
+    effectiveOpen: Float,
+    syllable: Float,
+    strokeWidth: Float,
+    alpha: Float,
+    time: Float,
+    settings: Settings
+) {
+    val w = width * (0.8f + 0.2f * syllable)
+    val h = width * 0.25f * (0.4f + 1.6f * effectiveOpen)
+    val topLeft = Offset(center.x - w / 2f, center.y - h / 2f)
+    val ovalSize = Size(w, h)
+
+    if (!settings.holographic) {
+        drawOval(
+            color = Color(0xFFF2FFFF),
+            topLeft = topLeft,
+            size = ovalSize,
+            alpha = alpha,
+            style = Stroke(strokeWidth, cap = StrokeCap.Round)
+        )
+        return
+    }
+
+    val cyan = Color(0xFF00F0FF)
+    val magenta = Color(0xFFFF2BD6)
+
+    if (settings.glow > 0f) {
+        drawOval(
+            color = Color.White,
+            topLeft = topLeft,
+            size = ovalSize,
+            alpha = 0.05f * settings.glow * alpha,
+            style = Stroke(strokeWidth * 2.6f)
+        )
+        drawOval(
+            color = Color(0xFFCFFBFF),
+            topLeft = topLeft,
+            size = ovalSize,
+            alpha = 0.09f * settings.glow * alpha,
+            style = Stroke(strokeWidth * 1.7f)
+        )
+    }
+
+    if (settings.fringes) {
+        val t = time * settings.fringeSpeed
+        val drift = strokeWidth * settings.fringeSize * (0.12f + 0.05f * sin(t * 2.3f))
+        val angle = t * 1.6f
+        val dx = cos(angle) * drift
+        val dy = sin(angle * 0.7f) * drift
+
+        translate(dx, dy) {
+            drawOval(cyan, topLeft, size = ovalSize, alpha = 0.95f * alpha, style = Stroke(strokeWidth * 0.9f))
+        }
+        translate(-dx, -dy) {
+            drawOval(magenta, topLeft, size = ovalSize, alpha = 0.95f * alpha, style = Stroke(strokeWidth * 0.9f))
+        }
+    }
+
+    val coreWidth = if (settings.fringes) strokeWidth * 0.72f else strokeWidth
+    drawOval(Color.White, topLeft, size = ovalSize, alpha = alpha, style = Stroke(coreWidth))
+    if (settings.edges) {
+        drawOval(Color.White, topLeft, size = ovalSize, alpha = 0.75f * alpha, style = Stroke(strokeWidth * 0.15f))
+    }
+}
+
+private fun DrawScope.drawEqualizerMouth(
+    center: Offset,
+    width: Float,
+    effectiveOpen: Float,
+    syllable: Float,
+    strokeWidth: Float,
+    alpha: Float,
+    time: Float,
+    settings: Settings
+) {
+    val barCount = 7
+    val totalWidth = width * 0.9f
+    val barWidth = totalWidth / barCount
+    val startX = center.x - totalWidth / 2f + barWidth / 2f
+
+    val cyan = Color(0xFF00F0FF)
+    val magenta = Color(0xFFFF2BD6)
+
+    for (i in 0 until barCount) {
+        val x = startX + i * barWidth
+        val phase = time * 12f + i * 0.8f
+        val wave = 0.3f + 0.7f * abs(sin(phase))
+        val heightFactor = (0.2f + 1.2f * effectiveOpen * wave + 0.3f * syllable * wave).coerceIn(0.1f, 1.8f)
+        val barH = width * 0.35f * heightFactor
+        val topY = center.y - barH / 2f
+        val bottomY = center.y + barH / 2f
+
+        if (!settings.holographic) {
+            drawLine(
+                Color(0xFFF2FFFF),
+                Offset(x, topY),
+                Offset(x, bottomY),
+                strokeWidth = strokeWidth * 0.8f,
+                cap = StrokeCap.Round,
+                alpha = alpha
+            )
+            continue
+        }
+
+        if (settings.glow > 0f) {
+            drawLine(
+                Color.White,
+                Offset(x, topY),
+                Offset(x, bottomY),
+                strokeWidth = strokeWidth * 2.2f * settings.glow,
+                cap = StrokeCap.Round,
+                alpha = 0.07f * alpha
+            )
+        }
+
+        if (settings.fringes) {
+            val t = time * settings.fringeSpeed + i * 0.2f
+            val drift = strokeWidth * settings.fringeSize * 0.15f * sin(t * 3f)
+            drawLine(
+                cyan,
+                Offset(x + drift, topY),
+                Offset(x + drift, bottomY),
+                strokeWidth = strokeWidth * 0.8f,
+                cap = StrokeCap.Round,
+                alpha = 0.9f * alpha,
+                blendMode = BlendMode.Plus
+            )
+            drawLine(
+                magenta,
+                Offset(x - drift, topY),
+                Offset(x - drift, bottomY),
+                strokeWidth = strokeWidth * 0.8f,
+                cap = StrokeCap.Round,
+                alpha = 0.9f * alpha,
+                blendMode = BlendMode.Plus
+            )
+        }
+
+        drawLine(
+            Color.White,
+            Offset(x, topY),
+            Offset(x, bottomY),
+            strokeWidth = strokeWidth * (if (settings.fringes) 0.7f else 0.9f),
+            cap = StrokeCap.Round,
+            alpha = alpha
         )
     }
 }

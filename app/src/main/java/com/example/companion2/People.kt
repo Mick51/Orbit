@@ -98,7 +98,8 @@ class People(private val context: Context, private val settings: Settings) {
         val name = meeting
         if (name != null) {
             samples.add(vector)
-            if (samples.size >= 5) {
+            Log.d("Orbit", "Meeting $name: sample ${samples.size}/8")
+            if (samples.size >= 8) {
                 save(name, average(samples))
                 meeting = null
                 current = name
@@ -113,6 +114,7 @@ class People(private val context: Context, private val settings: Settings) {
         val runnerUp = scored.getOrNull(1)?.second ?: 0f
         current = if (best != null && best.second > 0.82f && best.second - runnerUp > 0.03f) best.first else null
         currentAt = System.currentTimeMillis()
+        Log.d("Orbit", "Face match: best=${best?.first} (${best?.second}), runnerUp=$runnerUp, current=$current")
     }
 
     fun names(): List<String> = known().map { it.first }

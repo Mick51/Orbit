@@ -28,7 +28,7 @@ class WakeWordTest {
         val phrases = wakePhrases("Orbit, orby")
         assertTrue("orbit" in phrases)
         assertTrue("or bit" in phrases)
-        assertTrue("or bee" in phrases)
+        assertTrue("orbee" in phrases)
         assertEquals(phrases.size, phrases.distinct().size)
         assertEquals(listOf("hey computer"), wakePhrases("Hey Computer"))
     }

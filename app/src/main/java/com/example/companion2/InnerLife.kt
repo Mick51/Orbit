@@ -34,9 +34,17 @@ class InnerLife(private val settings: Settings, private val currentKey: () -> St
         status = "Fais mes devoirs…"
         thread(name = "homework") {
             try {
-                val reply = GeminiText.ask(key, homeworkPrompt(), withSearch = true)
-                    ?: GeminiText.ask(key, homeworkPrompt(), withSearch = false)  // recherche non autorisée
-                    ?: throw IllegalStateException("aucune réponse de Gemini")
+                val reply = try {
+                    GeminiText.askOrThrow(key, homeworkPrompt(), withSearch = true)
+                } catch (e: Exception) {
+                    val msg = e.message.orEmpty().lowercase()
+                    val isSearchUnsupported = "search" in msg || "tool" in msg || "googlesearch" in msg
+                    if (isSearchUnsupported) {
+                        GeminiText.askOrThrow(key, homeworkPrompt(), withSearch = false)
+                    } else {
+                        throw e
+                    }
+                }
                 val json = JSONObject(reply.substring(reply.indexOf('{'), reply.lastIndexOf('}') + 1))
                 val hobby = json.optString("hobby").trim()
                 val entry = json.optString("entry").trim()
@@ -47,13 +55,14 @@ class InnerLife(private val settings: Settings, private val currentKey: () -> St
             } catch (e: Exception) {
                 Log.e("Orbit", "Devoirs échoués", e)
                 val msg = e.message.orEmpty().lowercase()
-                val isQuota = "429" in msg || "quota" in msg || "exhausted" in msg || "rate" in msg || "aucune réponse" in msg
+                val isQuota = ((e is GeminiHttpException && e.statusCode == 429) ||
+                    "429" in msg || "resource_exhausted" in msg || "quota" in msg || "rate limit" in msg || "rate" in msg || "exhausted" in msg) && "aucune réponse" !in msg
                 if (isQuota) {
                     retryAt = System.currentTimeMillis() + 6 * 60 * 60 * 1000L
                     status = "Quotas Gemini épuisés · devoirs reportés"
                 } else {
-                    retryAt = System.currentTimeMillis() + 6 * 60 * 60 * 1000L
-                    status = "Les devoirs n'ont pas fonctionné : ${e.message ?: e.javaClass.simpleName} (nouvelle tentative plus tard)"
+                    retryAt = System.currentTimeMillis() + 15 * 60 * 1000L
+                    status = "Erreur devoirs : ${e.message ?: e.javaClass.simpleName}"
                 }
             } finally {
                 working = false
@@ -82,7 +91,7 @@ class InnerLife(private val settings: Settings, private val currentKey: () -> St
         append(
             "\nAujourd'hui, apprends une nouvelle chose réelle et intéressante sur ton passe-temps (fais une recherche sur le web) qui " +
                 "n'est pas déjà dans ton journal. Rédige ensuite une entrée de journal de 2 ou 3 phrases courtes et décontractées, " +
-                "à la première personne, sur ce que tu as appris et ce que tu en penses. " +
+                "à la première personne, sur ce que tu me dis de ton expérience. " +
                 "De temps en temps, les centres d'intérêt évoluent : si cela te semble naturel, tu peux passer à un nouveau " +
                 "passe-temps connexe et le mentionner dans ton entrée.\n\n"
         )
