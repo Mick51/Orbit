@@ -4,6 +4,7 @@ import android.util.Log
 import java.net.URLEncoder
 import java.time.LocalDate
 import java.util.Locale
+import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 import kotlin.math.roundToInt
 import okhttp3.OkHttpClient
@@ -51,7 +52,10 @@ class Weather(private val settings: Settings) {
     fun endView() {
         viewAt = 0L
     }
-    private val client = OkHttpClient()
+    private val client = OkHttpClient.Builder()
+        .connectTimeout(10, TimeUnit.SECONDS)
+        .readTimeout(15, TimeUnit.SECONDS)
+        .build()
 
     // Récupère la météo actuelle (sur un thread d'arrière-plan), puis l'affiche dans les yeux
     fun show() {
@@ -317,7 +321,11 @@ class Weather(private val settings: Settings) {
             hint.isNotEmpty() && listOf("admin1", "country", "country_code").any {
                 r.optString(it).lowercase().startsWith(hint)
             }
-        } ?: list.firstOrNull() ?: return null
+        } ?: (if (hint.isNotEmpty()) list.firstOrNull { r ->
+            listOf("admin1", "country", "country_code").any {
+                r.optString(it).lowercase().contains(hint)
+            }
+        } else null) ?: list.firstOrNull() ?: return null
         val label = listOf(best.optString("name"), best.optString("admin1"), best.optString("country"))
             .filter { it.isNotBlank() }.joinToString(", ")
         return Triple(label, best.getDouble("latitude").toString(), best.getDouble("longitude").toString())

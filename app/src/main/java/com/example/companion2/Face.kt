@@ -171,7 +171,6 @@ fun Face(
     var status by remember { mutableStateOf("") }
     var statusAlpha by remember { mutableFloatStateOf(1f) }
     var statusChanged by remember { mutableLongStateOf(0L) }
-    var lastQuotaSoundAt by remember { mutableLongStateOf(0L) }
     // Captions: what Orbit is saying, shown while it talks and briefly after
     var caption by remember { mutableStateOf("") }
     var captionAlpha by remember { mutableFloatStateOf(0f) }
@@ -214,6 +213,8 @@ fun Face(
     var bounce by remember { mutableFloatStateOf(0f) }
     // While it talks: a quick lift on each syllable (1 on the syllable, fading to 0)
     var syllable by remember { mutableFloatStateOf(0f) }
+    // Animated mouth opening (0 = closed/calm, 1 = fully open when talking)
+    var mouthOpen by remember { mutableFloatStateOf(0f) }
     // Waiting for Gemini (connecting or thinking): the little spinner in the top corner, 0..1
     var thinking by remember { mutableFloatStateOf(0f) }
     // Music playing: the album art's colour in the eyes (strength 0..1, eased)
@@ -373,12 +374,6 @@ fun Face(
             if (newStatus != status) {
                 status = newStatus
                 statusChanged = now
-            }
-            if (gemini.quotaExhausted) {
-                if (now - lastQuotaSoundAt > 60_000L) {
-                    lastQuotaSoundAt = now
-                    sounds.play(Sound.BLIP, 0.5f)
-                }
             }
             // Fully visible for 6 seconds after a change, then fades out over 1 second,
             // or stays clearly visible while Gemini quota is exhausted.
@@ -567,6 +562,13 @@ fun Face(
                 lastSyllable = now
             }
             syllable *= exp(-ms / 110f)
+
+            val targetMouthOpen = if (mood == Mood.SPEAKING) {
+                (voiceNow * 1.3f + 0.35f * syllable).coerceIn(0.05f, 1f)
+            } else {
+                0f
+            }
+            mouthOpen += (targetMouthOpen - mouthOpen) * easing(0.45f, ms)
             thinking += (thinkingGoal - thinking) * easing(0.2f, ms)
             musicTint += (musicTintGoal - musicTint) * easing(0.05f, ms)
             musicIcon += (musicIconGoal - musicIcon) * easing(0.12f, ms)
@@ -848,6 +850,21 @@ fun Face(
                     trail.addLast(eye)
                     while (trail.size > settings.trailLength.toInt()) trail.removeFirst()
                     if (side == 1 && sleepZ > 0.01f) drawSleepZs(eye, eyeSize, ringWidth, time, sleepZ)
+                }
+                if (settings.mouthOn && mood != Mood.ASLEEP && mood != Mood.DOZING && zoom < 0.01f) {
+                    val mouthCenter = Offset(centerX, centerY + eyeSize * 0.68f + ringWidth * 0.5f)
+                    val mouthWidth = eyeSize * 0.75f
+                    drawMouth(
+                        center = mouthCenter,
+                        width = mouthWidth,
+                        mouthOpen = mouthOpen,
+                        syllable = syllable,
+                        strokeWidth = ringWidth * 0.85f,
+                        brightness = glow.value,
+                        time = time,
+                        zoom = zoom,
+                        settings = settings
+                    )
                 }
             }
             // A firefly (or other little light) from an idle move

@@ -9,6 +9,7 @@ import com.google.mediapipe.tasks.core.BaseOptions
 import com.google.mediapipe.tasks.vision.core.RunningMode
 import com.google.mediapipe.tasks.vision.imageembedder.ImageEmbedder
 import java.io.File
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.concurrent.thread
 import kotlin.math.sqrt
 import org.json.JSONArray
@@ -29,7 +30,7 @@ class People(private val context: Context, private val settings: Settings) {
     @Volatile var currentAt = 0L
         private set
     @Volatile private var embedder: ImageEmbedder? = null
-    @Volatile private var preparing = false
+    private val preparing = AtomicBoolean(false)
     // Meeting someone: their name, and the fingerprints collected so far
     @Volatile var meeting: String? = null
         private set
@@ -39,8 +40,7 @@ class People(private val context: Context, private val settings: Settings) {
     val ready get() = embedder != null
 
     fun prepare() {
-        if (embedder != null || preparing) return
-        preparing = true
+        if (embedder != null || !preparing.compareAndSet(false, true)) return
         thread(name = "people-setup") {
             try {
                 status = "Téléchargement du modèle de visage (environ 4 Mo)…"
@@ -58,7 +58,7 @@ class People(private val context: Context, private val settings: Settings) {
                 Log.e("Orbit", "Face model setup failed", e)
                 status = "Impossible de le configurer : ${e.message ?: e.javaClass.simpleName}"
             } finally {
-                preparing = false
+                preparing.set(false)
             }
         }
     }

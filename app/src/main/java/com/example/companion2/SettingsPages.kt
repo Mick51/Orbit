@@ -95,21 +95,25 @@ fun InfoCard(title: String, text: String, content: @Composable () -> Unit = {}) 
 private fun GeminiQuotaCard(gemini: GeminiLive) {
     val links = LocalUriHandler.current
     var quotaExhausted by remember { mutableStateOf(gemini.quotaExhausted) }
+    var quotaMessage by remember { mutableStateOf(gemini.quotaMessage) }
     LaunchedEffect(Unit) {
         while (true) {
             quotaExhausted = gemini.quotaExhausted
+            quotaMessage = gemini.quotaMessage
             delay(1000)
         }
     }
     if (quotaExhausted) {
         InfoCard(
             "Quotas Gemini épuisés (429)",
-            "Google Gemini a refusé la connexion car le quota est dépassé (erreur 429). Réessaie plus tard ou vérifie la facturation / clé API."
+            if (quotaMessage.isNotEmpty()) quotaMessage else "Google Gemini a refusé la connexion car le quota est dépassé (erreur 429). Réessaie plus tard ou vérifie la facturation / clé API."
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = {
                     gemini.quotaExhausted = false
+                    gemini.quotaMessage = ""
                     quotaExhausted = false
+                    quotaMessage = ""
                 }) {
                     Text("Réinitialiser l'alerte")
                 }
@@ -263,6 +267,11 @@ fun OrbitPage(
         SwitchSetting("Expressions", "Montre ses sentiments avec ses yeux pendant qu'il parle.", settings.expressions) {
             settings.expressions = it
         }
+        SwitchSetting(
+            "Bouche animée",
+            "Affiche une bouche holographique qui bouge en rythme avec la voix d'Orbit.",
+            settings.mouthOn
+        ) { settings.mouthOn = it }
         SwitchSetting("Sous-titres", "Affiche ce qu'il dit sous forme de texte pendant qu'il parle.", settings.captions) {
             settings.captions = it
         }

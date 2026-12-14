@@ -38,16 +38,16 @@ class VoiceTrainingTest {
         assertFalse(t.ready)
         t.feed(chunk(false), 0f)
         assertTrue(t.ready)
-        // A quiet-ish voice: its "Orby" scores 0.35–0.8
-        val peaks = listOf(0.8f, 0.35f, 0.6f, 0.45f, 0.7f, 0.4f, 0.55f, 0.65f, 0.38f, 0.75f)
+        // A quiet-ish voice: its "Orby" scores 0.28–0.55
+        val peaks = listOf(0.5f, 0.28f, 0.45f, 0.35f, 0.5f, 0.30f, 0.4f, 0.45f, 0.29f, 0.55f)
         var done = false
         peaks.forEach { done = say(t, it) }
         assertTrue(done)
         assertEquals(10, t.takes)
         assertEquals(peaks, t.scores)
-        // The 20th percentile of 10 takes is the third lowest, 0.40 → 0.40 × 0.8 = 0.32
-        assertEquals(0.32f, t.threshold, 0.001f)
-        assertTrue(t.result, t.result.contains("Avant : il aurait capté 6 essais sur 10. Maintenant : 10 sur 10."))
+        // The 20th percentile of 10 takes is the third lowest, 0.30 → 0.30 × 0.8 = 0.24
+        assertEquals(0.24f, t.threshold, 0.001f)
+        assertTrue(t.result, t.result.contains("Avant : il aurait capté 8 essais sur 10. Maintenant : 10 sur 10."))
         assertEquals(10, dir.list()!!.size)  // the recordings, kept on the phone
         dir.deleteRecursively()
     }

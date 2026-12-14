@@ -10,7 +10,6 @@ import java.text.Normalizer
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.zip.ZipInputStream
-import kotlin.concurrent.thread
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONArray
@@ -110,46 +109,53 @@ class WakeWord(private val context: Context, private val settings: Settings) {
         val mode = if (settings.fastWake && onlyOrbitNames(settings.wakePhrase)) "fastEar" else "Vosk"
         Log.d("Orbit", "WakeWord.prepare(): mode=$mode, wakePhrase=${settings.wakePhrase}, fastWake=${settings.fastWake}, onlyOrbitNames=${onlyOrbitNames(settings.wakePhrase)}, isModelValid=${isModelValid()}")
 
-        if (settings.fastWake && onlyOrbitNames(settings.wakePhrase)) {
-            val currentEar = synchronized(earLock) { ear }
-            if (currentEar == null || currentEar.closed) {
-                try {
-                    synchronized(earLock) {
-                        ear = OrbitEar(context)
-                    }
-                } catch (e: Exception) {
-                    Log.e("Orbit", "Fast wake word failed to load; using the speech recognizer", e)
-                }
-            }
-            if (synchronized(earLock) { ear?.takeIf { !it.closed } } != null) {
-                status = "Prêt (oreille rapide) · dis « ${settings.wakePhrase.trim()} »"
-                return
-            }
+        val currentEar = synchronized(earLock) { ear }
+        if (settings.fastWake && onlyOrbitNames(settings.wakePhrase) && currentEar != null && !currentEar.closed) {
+            status = "Prêt (oreille rapide) · dis « ${settings.wakePhrase.trim()} »"
+            return
         }
-        val oldEar = synchronized(earLock) {
-            val e = ear
-            ear = null
-            e
-        }
-        if (oldEar != null) {
-            worker.execute {
-                synchronized(earLock) {
-                    try { oldEar.close() } catch (e: Exception) { Log.w("Orbit", "Failed to close ear", e) }
-                }
-            }
-        }
-        if (model != null) {
+        if (model != null && (!settings.fastWake || !onlyOrbitNames(settings.wakePhrase))) {
             status = "Prêt (vocal FR) · dis « ${settings.wakePhrase.trim()} »"
             return
         }
+
         if (preparing) return
         preparing = true
-        thread(name = "wake-word-setup") {
+        worker.execute {
             try {
-                if (!isModelValid()) download()
-                status = "Chargement du modèle vocal…"
-                LibVosk.setLogLevel(LogLevel.WARNINGS)
-                model = Model(File(modelDir, WAKE_MODEL_NAME).absolutePath)
+                if (settings.fastWake && onlyOrbitNames(settings.wakePhrase)) {
+                    val activeEar = synchronized(earLock) { ear }
+                    if (activeEar == null || activeEar.closed) {
+                        try {
+                            val freshEar = OrbitEar(context)
+                            synchronized(earLock) {
+                                ear = freshEar
+                            }
+                        } catch (err: Exception) {
+                            Log.e("Orbit", "Fast wake word failed to load; using the speech recognizer", err)
+                        }
+                    }
+                    if (synchronized(earLock) { ear?.takeIf { !it.closed } } != null) {
+                        status = "Prêt (oreille rapide) · dis « ${settings.wakePhrase.trim()} »"
+                        return@execute
+                    }
+                }
+                val oldEar = synchronized(earLock) {
+                    val e = ear
+                    ear = null
+                    e
+                }
+                if (oldEar != null) {
+                    synchronized(earLock) {
+                        try { oldEar.close() } catch (err: Exception) { Log.w("Orbit", "Failed to close ear", err) }
+                    }
+                }
+                if (model == null) {
+                    if (!isModelValid()) download()
+                    status = "Chargement du modèle vocal…"
+                    LibVosk.setLogLevel(LogLevel.WARNINGS)
+                    model = Model(File(modelDir, WAKE_MODEL_NAME).absolutePath)
+                }
                 status = "Prêt (vocal FR) · dis « ${settings.wakePhrase.trim()} »"
             } catch (e: Exception) {
                 Log.e("Orbit", "Wake word setup failed", e)
@@ -260,8 +266,7 @@ class WakeWord(private val context: Context, private val settings: Settings) {
             val firstWords = normalizedPhrases.map { it.substringBefore(" ") }.toSet()
             val tokens = heard.split(Regex("\\s+")).filter { it.isNotEmpty() }
             if (tokens.any { it in firstWords }) onMaybe?.invoke()
-            val matched = normalizedPhrases.any { phrase -> heard.contains(phrase) } ||
-                tokens.any { it in normalizedPhrases } ||
+            val matched = tokens.any { it in normalizedPhrases } ||
                 tokens.zipWithNext { a, b -> "$a $b" }.any { it in normalizedPhrases }
             if (matched) {
                 r.reset()
@@ -349,7 +354,7 @@ class WakeWord(private val context: Context, private val settings: Settings) {
                     }
                 }
                 // Hybrid triggering: sure twice in a row OR instant trigger if score is high enough
-                val sure = settings.earThreshold.coerceIn(LOWEST_EAR_THRESHOLD, 0.25f)
+                val sure = settings.earThreshold.coerceIn(LOWEST_EAR_THRESHOLD, STANDARD_EAR_THRESHOLD)
                 val instantThreshold = (sure * 1.35f).coerceAtMost(0.45f)
                 val isInstant = score >= instantThreshold
                 earStreak = if (score >= sure) earStreak + 1 else 0

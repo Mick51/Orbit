@@ -135,11 +135,12 @@ class VoiceSamples(private val context: Context) {
         t.play()
         track = t
         playing = voice
+        val durationMs = (pcm.size / 2L) * 1000L / SAMPLE_RATE + 250L
         // Feed it the sound, let it play out, then clear "playing"
         thread(name = "voice-sample-play") {
             try {
                 t.write(pcm, 0, pcm.size)
-                Thread.sleep(600)  // what's still in the buffer
+                Thread.sleep(durationMs)
             } catch (_: Exception) {
                 // stopped (another voice was tapped, or settings closed)
             }

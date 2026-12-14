@@ -20,13 +20,35 @@ object GeminiText {
 
     // Every model this key can call generateContent on. Looked up once.
     @Volatile private var names: List<String>? = null
+    @Volatile private var cachedKey: String? = null
+    @Volatile var lastStatusCode: Int = 0
+    @Volatile var onQuotaExceeded: (() -> Unit)? = null
+
+    fun resetCache() {
+        model = null
+        names = null
+        cachedKey = null
+    }
+
+    private fun checkKeyChanged(key: String) {
+        if (cachedKey != key) {
+            resetCache()
+            cachedKey = key
+        }
+    }
+
     fun modelNames(key: String): List<String> {
+        checkKeyChanged(key)
         names?.let { return it }
         val request = Request.Builder()
             .url("https://generativelanguage.googleapis.com/v1beta/models?pageSize=200")
             .header("x-goog-api-key", key)
             .build()
         val found = client.newCall(request).execute().use { response ->
+            lastStatusCode = response.code
+            if (response.code == 429) {
+                onQuotaExceeded?.invoke()
+            }
             if (!response.isSuccessful) throw IllegalStateException("model list error ${response.code}")
             val models = JSONObject(response.body?.string().orEmpty()).optJSONArray("models") ?: JSONArray()
             (0 until models.length()).map { models.getJSONObject(it) }
@@ -43,6 +65,7 @@ object GeminiText {
     // A current text model this key can use: a "flash" model (fast, and on the free tier),
     // newest first, skipping audio/image/live/embedding ones. Looked up once.
     fun model(key: String): String {
+        checkKeyChanged(key)
         model?.let { return it }
         val skip = listOf("image", "tts", "audio", "live", "embedding", "vision", "lite")
         val usable = modelNames(key).filter { name -> skip.none { name.contains(it) } }
@@ -84,6 +107,10 @@ object GeminiText {
             .post(body.toString().toRequestBody("application/json".toMediaType()))
             .build()
         client.newCall(request).execute().use { response ->
+            lastStatusCode = response.code
+            if (response.code == 429) {
+                onQuotaExceeded?.invoke()
+            }
             if (!response.isSuccessful) {
                 Log.w("Orbit", "Gemini request refused (${response.code}), search=$withSearch")
                 return null

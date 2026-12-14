@@ -338,6 +338,18 @@ class MusicControl(private val context: Context, private val settings: Settings)
         else -> "Rien n'est en cours de lecture"
     }
 
+    // ---- Volume Helper ----
+
+    private fun setMusicVolume(volume: Int) {
+        if (audio == null || audio.isVolumeFixed) return
+        try {
+            val max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+            audio.setStreamVolume(AudioManager.STREAM_MUSIC, volume.coerceIn(0, max), 0)
+        } catch (e: SecurityException) {
+            Log.w("Orbit", "Failed to set music volume", e)
+        }
+    }
+
     // ---- Quieter while you talk ----
 
     fun duck() {
@@ -351,7 +363,7 @@ class MusicControl(private val context: Context, private val settings: Settings)
         rampTo = -1
         volumeBeforeDuck = now
         duckedTo = maxOf(1, (now * 0.12f).toInt())  // way down, so you can hear each other
-        audio.setStreamVolume(AudioManager.STREAM_MUSIC, duckedTo, 0)
+        setMusicVolume(duckedTo)
     }
 
     fun unduck() {
@@ -370,7 +382,7 @@ class MusicControl(private val context: Context, private val settings: Settings)
             handler.postDelayed({
                 val expected = from + i - 1
                 if (rampTo == to && volumeBeforeDuck < 0 && audio.getStreamVolume(AudioManager.STREAM_MUSIC) == expected) {
-                    audio.setStreamVolume(AudioManager.STREAM_MUSIC, minOf(to, from + i), 0)
+                    setMusicVolume(minOf(to, from + i))
                     if (i == steps) rampTo = -1
                 } else if (rampTo == to) {
                     rampTo = -1  // someone changed the volume: leave it alone
@@ -385,7 +397,7 @@ class MusicControl(private val context: Context, private val settings: Settings)
         val usual = if (volumeBeforeDuck >= 0) volumeBeforeDuck else audio.getStreamVolume(AudioManager.STREAM_MUSIC)
         if (usual > 0) return
         val loud = maxOf(1, (max * 0.4f).toInt())
-        if (volumeBeforeDuck >= 0) volumeBeforeDuck = loud else audio.setStreamVolume(AudioManager.STREAM_MUSIC, loud, 0)
+        if (volumeBeforeDuck >= 0) volumeBeforeDuck = loud else setMusicVolume(loud)
     }
 
     // ---- Sleep timer ----
@@ -401,7 +413,7 @@ class MusicControl(private val context: Context, private val settings: Settings)
 
     private fun cancelSleepTimer() {
         orbit.fade(1f)
-        if (volumeBeforeFade >= 0) audio.setStreamVolume(AudioManager.STREAM_MUSIC, volumeBeforeFade, 0)
+        if (volumeBeforeFade >= 0) setMusicVolume(volumeBeforeFade)
         volumeBeforeFade = -1
         stopAt = 0L
     }
@@ -425,7 +437,7 @@ class MusicControl(private val context: Context, private val settings: Settings)
         if (left < 30_000 && orbit.playing) orbit.fade(left / 30_000f)
         if (left < 30_000 && phonePlaying) {
             if (volumeBeforeFade < 0) volumeBeforeFade = audio.getStreamVolume(AudioManager.STREAM_MUSIC)
-            audio.setStreamVolume(AudioManager.STREAM_MUSIC, (volumeBeforeFade * left / 30_000f).toInt(), 0)
+            setMusicVolume((volumeBeforeFade * left / 30_000f).toInt())
         }
     }
 

@@ -179,6 +179,10 @@ class MainActivity : ComponentActivity() {
             if (BuildConfig.DEBUG) BuildConfig.GEMINI_API_KEY else "",
             getSystemService(AudioManager::class.java)
         )
+        GeminiText.onQuotaExceeded = {
+            gemini.quotaExhausted = true
+            gemini.quotaMessage = "Quotas Gemini épuisés"
+        }
         cameraExecutor = Executors.newSingleThreadExecutor()
 
         // Watches the phone's temperature (checked below)
@@ -249,6 +253,24 @@ class MainActivity : ComponentActivity() {
                 // (the eyes zoom in and show it while Orbit talks: see Face)
                 weather.report(args.optString("when", "now"))
             }
+        }
+        gemini.onCalendar = { args ->
+            val dateStr = args.optString("date").takeIf { it.isNotBlank() }
+            val daysArg = if (args.has("days")) args.optInt("days", 30) else null
+            val events = if (dateStr != null) {
+                try {
+                    val targetDate = LocalDate.parse(dateStr)
+                    calendar.forRange(targetDate, targetDate)
+                } catch (e: Exception) {
+                    val days = daysArg ?: 30
+                    calendar.describeUpcoming(days)
+                }
+            } else {
+                val days = daysArg ?: 30
+                calendar.describeUpcoming(days)
+            }
+            if (events.isEmpty()) "Aucun rendez-vous trouvé."
+            else events.joinToString("\n")
         }
         handleLink(intent)
         lifecycleScope.launch {
@@ -1136,10 +1158,10 @@ class MainActivity : ComponentActivity() {
                 )
             }
         }
-        val events = calendar.describeToday()
+        val events = calendar.describeUpcoming(14)
         if (events.isNotEmpty()) {
             if (isNotEmpty()) append("\n\n")
-            append("Son calendrier aujourd'hui :")
+            append("Son calendrier (14 prochains jours) :")
             events.forEach { append("\n- $it") }
         }
     }
@@ -1502,6 +1524,9 @@ class MainActivity : ComponentActivity() {
         peopleExecutor.shutdown()
         neck.link.stop()
         player.stop()
+        if (::sounds.isInitialized) {
+            sounds.release()
+        }
     }
 
     // Spotify sends you back here after signing in (orbit://spotify?code=…)

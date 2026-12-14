@@ -8,6 +8,7 @@ import com.google.mediapipe.tasks.core.BaseOptions
 import com.google.mediapipe.tasks.vision.core.RunningMode
 import com.google.mediapipe.tasks.vision.gesturerecognizer.GestureRecognizer
 import java.io.File
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.concurrent.thread
 
 // Hand gestures, recognized on the phone with Google's free MediaPipe gesture model
@@ -21,7 +22,7 @@ const val GESTURE_MODEL_URL =
 class Gestures(private val context: Context, private val settings: Settings) {
     @Volatile var status = "Désactivé"
     @Volatile private var recognizer: GestureRecognizer? = null
-    @Volatile private var preparing = false
+    private val preparing = AtomicBoolean(false)
     // A gesture has to show up in two checks in a row (so a passing hand doesn't count)
     private var candidate = ""
     private var lastFired = 0L
@@ -30,8 +31,7 @@ class Gestures(private val context: Context, private val settings: Settings) {
 
     // Downloads (first time) and loads the model. Safe to call again.
     fun prepare() {
-        if (recognizer != null || preparing) return
-        preparing = true
+        if (recognizer != null || !preparing.compareAndSet(false, true)) return
         thread(name = "gestures-setup") {
             try {
                 status = "Téléchargement du modèle de gestes (environ 8 Mo)…"
@@ -49,7 +49,7 @@ class Gestures(private val context: Context, private val settings: Settings) {
                 Log.e("Orbit", "Gesture setup failed", e)
                 status = "Impossible de configurer les gestes de la main : ${e.message ?: e.javaClass.simpleName}"
             } finally {
-                preparing = false
+                preparing.set(false)
             }
         }
     }

@@ -676,3 +676,121 @@ fun DrawScope.drawOfflineIcon(c: Offset, r: Float) {
         strokeWidth = line, alpha = 0.85f, cap = StrokeCap.Round
     )
 }
+
+// Draw a holographic mouth positioned below the eyes, synchronized with speech
+fun DrawScope.drawMouth(
+    center: Offset,
+    width: Float,
+    mouthOpen: Float,
+    syllable: Float,
+    strokeWidth: Float,
+    brightness: Float,
+    time: Float,
+    zoom: Float,
+    settings: Settings
+) {
+    val alpha = (brightness * (1f - (zoom / 0.01f).coerceIn(0f, 1f))).coerceIn(0f, 1f)
+    if (alpha <= 0.001f) return
+
+    val effectiveOpen = (mouthOpen * (1f + 0.25f * syllable)).coerceIn(0f, 1f)
+    val w = width * (1f + 0.08f * syllable)
+
+    val leftX = center.x - w / 2f
+    val rightX = center.x + w / 2f
+    val endY = center.y - w * 0.04f
+
+    val topDip = w * 0.12f * (1f - effectiveOpen) - effectiveOpen * w * 0.35f
+    val bottomDip = w * 0.12f + effectiveOpen * w * 0.45f
+
+    val mouthPath = Path().apply {
+        moveTo(leftX, endY)
+        cubicTo(
+            center.x - w * 0.25f, center.y + topDip,
+            center.x + w * 0.25f, center.y + topDip,
+            rightX, endY
+        )
+        cubicTo(
+            center.x + w * 0.25f, center.y + bottomDip,
+            center.x - w * 0.25f, center.y + bottomDip,
+            leftX, endY
+        )
+        close()
+    }
+
+    if (!settings.holographic) {
+        drawPath(
+            path = mouthPath,
+            color = Color(0xFFF2FFFF),
+            alpha = alpha,
+            style = Stroke(strokeWidth, cap = StrokeCap.Round, join = StrokeJoin.Round),
+            blendMode = BlendMode.SrcOver
+        )
+        return
+    }
+
+    val cyan = Color(0xFF00F0FF)
+    val magenta = Color(0xFFFF2BD6)
+
+    // 1. Soft glow around the mouth
+    if (settings.glow > 0f) {
+        drawPath(
+            path = mouthPath,
+            color = Color.White,
+            alpha = 0.05f * settings.glow * alpha,
+            style = Stroke(strokeWidth * 2.6f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        )
+        drawPath(
+            path = mouthPath,
+            color = Color(0xFFCFFBFF),
+            alpha = 0.09f * settings.glow * alpha,
+            style = Stroke(strokeWidth * 1.7f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        )
+    }
+
+    // 2. Chromatic aberration (cyan & magenta fringes)
+    if (settings.fringes) {
+        val t = time * settings.fringeSpeed
+        val drift = strokeWidth * settings.fringeSize * (0.12f + 0.05f * sin(t * 2.3f))
+        val angle = t * 1.6f
+        val dx = cos(angle) * drift
+        val dy = sin(angle * 0.7f) * drift
+
+        translate(dx, dy) {
+            drawPath(
+                path = mouthPath,
+                color = cyan,
+                alpha = 0.95f * alpha,
+                style = Stroke(strokeWidth * 0.9f, cap = StrokeCap.Round, join = StrokeJoin.Round),
+                blendMode = BlendMode.Plus
+            )
+        }
+        translate(-dx, -dy) {
+            drawPath(
+                path = mouthPath,
+                color = magenta,
+                alpha = 0.95f * alpha,
+                style = Stroke(strokeWidth * 0.9f, cap = StrokeCap.Round, join = StrokeJoin.Round),
+                blendMode = BlendMode.Plus
+            )
+        }
+    }
+
+    // 3. White core
+    val coreWidth = if (settings.fringes) strokeWidth * 0.72f else strokeWidth
+    drawPath(
+        path = mouthPath,
+        color = Color.White,
+        alpha = alpha,
+        style = Stroke(coreWidth, cap = StrokeCap.Round, join = StrokeJoin.Round)
+    )
+
+    // 4. Luminous edges
+    if (settings.edges) {
+        drawPath(
+            path = mouthPath,
+            color = Color.White,
+            alpha = 0.75f * alpha,
+            style = Stroke(strokeWidth * 0.15f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        )
+    }
+}

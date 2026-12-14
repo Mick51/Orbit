@@ -180,6 +180,8 @@ class GeminiLive(
     @Volatile var onMusic: ((String, JSONObject) -> String)? = null
     // Weather tools (get_weather, set_location): name + args → the answer, in words
     @Volatile var onWeather: ((String, JSONObject) -> String)? = null
+    // Calendar tool: args (date or days) -> events, in words
+    @Volatile var onCalendar: ((JSONObject) -> String)? = null
 
     // Gives it a message mid-conversation (e.g. a reminder that's due). False if none is open.
     fun tell(text: String): Boolean {
@@ -695,6 +697,35 @@ class GeminiLive(
             )
         )
 
+        // Calendar: Gemini waits for the answer to query events for a date or period
+        if (settings.calendarOn) {
+            functions.put(
+                JSONObject()
+                    .put("name", "check_calendar")
+                    .put(
+                        "description",
+                        "Consulte les rendez-vous du calendrier pour une date précise ou une période (lorsque la question concerne des événements au-delà des 14 prochains jours ou une date spécifique)."
+                    )
+                    .put(
+                        "parameters", JSONObject()
+                            .put("type", "object")
+                            .put(
+                                "properties", JSONObject()
+                                    .put(
+                                        "date", JSONObject()
+                                            .put("type", "string")
+                                            .put("description", "Date spécifique recherchée au format YYYY-MM-DD (ex: 2026-04-15).")
+                                    )
+                                    .put(
+                                        "days", JSONObject()
+                                            .put("type", "integer")
+                                            .put("description", "Nombre de jours à consulter à partir d'aujourd'hui (ex: 30, 60). Par défaut 30.")
+                                    )
+                            )
+                    )
+            )
+        }
+
         // Music: Gemini waits for the answer, so it can say what's playing
         functions.put(
             blocking(
@@ -794,8 +825,6 @@ class GeminiLive(
                         .put("required", JSONArray().put("what"))
                 )
         )
-        if (false) {
-        }
 
         // Voice commands: always available
         functions.put(
@@ -1327,6 +1356,23 @@ class GeminiLive(
                             (onMusic?.invoke(name, args) ?: "La musique n'est pas disponible") +
                                 " (Réponds en quelques mots au maximum, ou ne réponds rien du tout.)"
                         }
+                    } catch (e: Exception) {
+                        "Ça n'a pas marché : ${e.message}"
+                    }
+                    val answer = JSONObject()
+                        .put("name", name)
+                        .put("response", JSONObject().put("result", result))
+                    if (call.has("id")) answer.put("id", call.getString("id"))
+                    webSocket.send(
+                        JSONObject().put("toolResponse", JSONObject().put("functionResponses", JSONArray().put(answer))).toString()
+                    )
+                }
+                continue
+            }
+            if (name == "check_calendar") {
+                thread(name = "check-calendar") {
+                    val result = try {
+                        onCalendar?.invoke(args) ?: "Le calendrier n'est pas disponible"
                     } catch (e: Exception) {
                         "Ça n'a pas marché : ${e.message}"
                     }

@@ -44,6 +44,8 @@ class SpotifyConnect(private val settings: Settings) {
     @Volatile private var watching = false
     @Volatile private var volumeBeforeDuck = -1
     @Volatile private var ducked = false
+    private val duckLock = Any()
+    @Volatile private var duckGen = 0
 
     // ---- Signing in ----
 
@@ -260,14 +262,39 @@ class SpotifyConnect(private val settings: Settings) {
 
     // Quieter while you talk to Orbit, and back afterwards
     fun duck() {
-        if (!playing || ducked) return
-        ducked = true
+        if (!playing) return
+        val myGen: Int
+        synchronized(duckLock) {
+            if (ducked) return
+            ducked = true
+            duckGen++
+            myGen = duckGen
+        }
         thread(name = "spotify-duck") {
             try {
                 val now = api("GET", "/me/player")?.optJSONObject("device")?.optInt("volume_percent", -1) ?: -1
+                synchronized(duckLock) {
+                    if (duckGen != myGen || !ducked) return@thread
+                    if (now > 0) {
+                        volumeBeforeDuck = now
+                    }
+                }
                 if (now > 0) {
-                    volumeBeforeDuck = now
                     api("PUT", "/me/player/volume?volume_percent=${(now * 0.12f).toInt()}")
+                }
+                synchronized(duckLock) {
+                    if (duckGen != myGen || !ducked) {
+                        val back = volumeBeforeDuck
+                        if (back > 0) {
+                            thread(name = "spotify-unduck-restore") {
+                                try {
+                                    api("PUT", "/me/player/volume?volume_percent=$back")
+                                } catch (e: Exception) {
+                                    Log.w("Orbit", "Spotify unduck restore failed", e)
+                                }
+                            }
+                        }
+                    }
                 }
             } catch (e: Exception) {
                 Log.w("Orbit", "Spotify duck failed", e)
@@ -276,16 +303,21 @@ class SpotifyConnect(private val settings: Settings) {
     }
 
     fun unduck() {
-        if (!ducked) return
-        ducked = false
-        val back = volumeBeforeDuck
-        volumeBeforeDuck = -1
-        if (back < 0) return
-        thread(name = "spotify-unduck") {
-            try {
-                api("PUT", "/me/player/volume?volume_percent=$back")
-            } catch (e: Exception) {
-                Log.w("Orbit", "Spotify unduck failed", e)
+        val back: Int
+        synchronized(duckLock) {
+            if (!ducked && volumeBeforeDuck < 0) return
+            ducked = false
+            duckGen++
+            back = volumeBeforeDuck
+            volumeBeforeDuck = -1
+        }
+        if (back > 0) {
+            thread(name = "spotify-unduck") {
+                try {
+                    api("PUT", "/me/player/volume?volume_percent=$back")
+                } catch (e: Exception) {
+                    Log.w("Orbit", "Spotify unduck failed", e)
+                }
             }
         }
     }

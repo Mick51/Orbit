@@ -285,4 +285,23 @@ class Sounds(private val settings: Settings) {
             buffer[index] += band * amp * shape(t).coerceIn(0f, 1f) * edge.coerceAtMost(1f)
         }
     }
+
+    fun release() {
+        try {
+            loader.shutdownNow()
+        } catch (e: Exception) {
+            Log.w("Orbit", "Failed to shutdown loader in Sounds", e)
+        }
+        for (track in activeTracks) {
+            try {
+                if (track.playState == AudioTrack.PLAYSTATE_PLAYING) {
+                    track.stop()
+                }
+                track.release()
+            } catch (e: Exception) {
+                Log.w("Orbit", "Failed to release AudioTrack", e)
+            }
+        }
+        activeTracks.clear()
+    }
 }

@@ -21,7 +21,6 @@ class Updates(private val settings: Settings, private val installed: String) {
     // At most once a day; call from a background thread
     fun checkIfDue(now: Long = System.currentTimeMillis()) {
         if (!settings.updateCheck || now - settings.lastUpdateCheck < 24 * 3_600_000L) return
-        settings.lastUpdateCheck = now
         try {
             val request = Request.Builder().url(RELEASES_API)
                 .header("Accept", "application/vnd.github+json")
@@ -29,12 +28,13 @@ class Updates(private val settings: Settings, private val installed: String) {
                 .build()
             client.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) return
+                settings.lastUpdateCheck = now
                 val tag = JSONObject(response.body?.string().orEmpty()).optString("tag_name")
                 val version = tag.trim().removePrefix("v")
                 if (parse(version) != null) settings.latestVersion = version
             }
         } catch (e: Exception) {
-            Log.w("Orbit", "Couldn't check for updates", e)  // offline: try again tomorrow
+            Log.w("Orbit", "Couldn't check for updates", e)  // offline: try again next time
         }
     }
 
